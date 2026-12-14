@@ -15,7 +15,8 @@ two are unrelated jobs, so picking a collection in one never changes the other.
 Use the project picker to switch between local workspaces. Each workspace has its own saved
 connections, saved queries and Deep load checkpoints. Switching asks about unsaved query edits
 and disconnects the active cluster. The app reopens the last selected project on startup.
-Existing profiles and queries are available under **Default**.
+Existing profiles and queries are available under **Default**. To rename the current project,
+select the pencil button beside **New project…**. Renaming keeps the project open with its existing data.
 
 **Connecting.** The connection form is open on launch and folds itself away on a successful
 connect — after that it is a screenful of details nobody reads again that session. The

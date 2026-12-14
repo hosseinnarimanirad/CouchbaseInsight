@@ -27,11 +27,30 @@ public partial class MainWindow
     {
         if (_changingProject || DataContext is not MainViewModel { IsBusy: false }) return;
 
-        var dialog = new NewProjectWindow(_projects.Projects) { Owner = this };
+        var dialog = new ProjectNameWindow(_projects.Projects) { Owner = this };
         if (dialog.ShowDialog() != true) return;
 
         var project = new WorkspaceProject(Guid.NewGuid(), dialog.ProjectName);
         await SwitchProjectAsync(project, () => _projects.CreateAndSelect(project));
+    }
+
+    private void RenameProject_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_changingProject || DataContext is not MainViewModel { IsBusy: false }) return;
+
+        var project = _projects.ActiveProject;
+        var dialog = new ProjectNameWindow(_projects.Projects, project) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.ProjectName == project.Name) return;
+
+        try
+        {
+            _projects.Rename(project.Id, dialog.ProjectName);
+            RefreshProjectPicker();
+        }
+        catch (Exception ex)
+        {
+            ShowProjectError(ExceptionReport.Summarize(ex));
+        }
     }
 
     private async Task SwitchProjectAsync(WorkspaceProject project, Action activate)

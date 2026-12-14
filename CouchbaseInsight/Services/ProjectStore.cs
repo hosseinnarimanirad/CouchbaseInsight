@@ -12,7 +12,6 @@ internal sealed class ProjectStore
     public static string AppDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CouchbaseInsight");
 
-    private static readonly WorkspaceProject DefaultProject = new(Guid.Empty, "Default");
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private readonly string _filePath;
     private Catalog _catalog = new(Guid.Empty, []);
@@ -29,7 +28,7 @@ internal sealed class ProjectStore
     }
 
     public string? LoadWarning { get; }
-    public IEnumerable<WorkspaceProject> Projects => new[] { DefaultProject }.Concat(_catalog.Projects);
+    public IEnumerable<WorkspaceProject> Projects => ListProjects(_catalog);
     public WorkspaceProject ActiveProject => Projects.First(project => project.Id == _catalog.ActiveId);
 
     public static string DirectoryFor(WorkspaceProject project) => project.Id == Guid.Empty
@@ -46,10 +45,24 @@ internal sealed class ProjectStore
 
     public void CreateAndSelect(WorkspaceProject project) => Update(catalog =>
     {
-        if (NameError(project.Name, new[] { DefaultProject }.Concat(catalog.Projects)) is { } error)
+        if (NameError(project.Name, ListProjects(catalog)) is { } error)
             throw new InvalidOperationException(error);
-        return new Catalog(project.Id, [.. catalog.Projects, project]);
+        return catalog with { ActiveId = project.Id, Projects = [.. catalog.Projects, project] };
     });
+
+    public void Rename(Guid id, string name) => Update(catalog =>
+    {
+        var projects = ListProjects(catalog);
+        if (!projects.Any(project => project.Id == id))
+            throw new InvalidOperationException("The selected project could not be found.");
+        if (NameError(name, projects.Where(project => project.Id != id)) is { } error)
+            throw new InvalidOperationException(error);
+
+        return id == Guid.Empty
+            ? catalog with { DefaultName = name }
+            : catalog with { Projects = catalog.Projects.Select(project =>
+                project.Id == id ? project with { Name = name } : project).ToArray() };
+    }, keepCurrentSelection: true);
 
     public void Select(Guid id) => Update(catalog =>
     {
@@ -78,7 +91,10 @@ internal sealed class ProjectStore
         }
     }
 
-    private void Update(Func<Catalog, Catalog> change)
+    private static IEnumerable<WorkspaceProject> ListProjects(Catalog catalog) =>
+        catalog.Projects.Prepend(new WorkspaceProject(Guid.Empty, catalog.DefaultName ?? "Default"));
+
+    private void Update(Func<Catalog, Catalog> change, bool keepCurrentSelection = false)
     {
         using var mutex = new Mutex(false, @"Local\CouchbaseInsight.ProjectStore");
         try
@@ -97,12 +113,13 @@ internal sealed class ProjectStore
             {
                 File.WriteAllText(temporary, JsonSerializer.Serialize(next, JsonOptions));
                 File.Move(temporary, _filePath, overwrite: true);
-                _catalog = next;
+                // Another window may have recorded a different startup project. A rename does not switch either window.
+                _catalog = keepCurrentSelection ? next with { ActiveId = _catalog.ActiveId } : next;
             }
             finally { File.Delete(temporary); }
         }
         finally { mutex.ReleaseMutex(); }
     }
 
-    private sealed record Catalog(Guid ActiveId, IReadOnlyList<WorkspaceProject> Projects);
+    private sealed record Catalog(Guid ActiveId, IReadOnlyList<WorkspaceProject> Projects, string? DefaultName = null);
 }

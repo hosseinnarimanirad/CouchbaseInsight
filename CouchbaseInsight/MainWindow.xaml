@@ -145,8 +145,11 @@
                         <ComboBox x:Name="ProjectPicker" Width="132" Margin="0,0,6,0"
                                   DisplayMemberPath="Name" AutomationProperties.Name="Active project"
                                   ToolTip="Switch project" />
-                        <Button Content="New project…" Style="{StaticResource Button.Small}"
+                        <Button Content="New project…" Style="{StaticResource Button.Small}" Margin="0,0,4,0"
                                 Click="NewProject_OnClick" />
+                        <Button Style="{StaticResource Button.Small.Icon}" Content="&#xE70F;"
+                                ToolTip="Rename project" AutomationProperties.Name="Rename project"
+                                Click="RenameProject_OnClick" />
                     </StackPanel>
                     <Button Style="{StaticResource Button.Small}" Margin="0,0,8,0"
                             Command="{Binding ToggleConnectionPanelCommand}"

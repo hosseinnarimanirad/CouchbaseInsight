@@ -1,4 +1,4 @@
-<Window x:Class="CouchbaseInsight.NewProjectWindow"
+<Window x:Class="CouchbaseInsight.ProjectNameWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="New project" Width="390" SizeToContent="Height" ResizeMode="NoResize"
@@ -13,8 +13,8 @@
                    Foreground="{DynamicResource Brush.Danger}" Margin="0,8,0,0" Visibility="Collapsed" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" />
-            <Button Content="Create" IsDefault="True" Style="{StaticResource Button.Primary}"
-                    Click="Create_OnClick" />
+            <Button x:Name="ConfirmButton" Content="Create" IsDefault="True" Style="{StaticResource Button.Primary}"
+                    Click="Confirm_OnClick" />
         </StackPanel>
     </StackPanel>
 </Window>
