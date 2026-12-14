@@ -29,14 +29,16 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly ICouchbaseService _couchbase;
     private readonly IConnectionStore _store;
+    private readonly string? _projectDirectory;
     private CancellationTokenSource? _distinctValuesCts;
 
     public MainViewModel(
         ICouchbaseService couchbase, IConnectionStore store, IEnumerable<ConnectionProfile> profiles,
-        ISavedQueryStore queryStore)
+        ISavedQueryStore queryStore, string? projectDirectory = null)
     {
         _couchbase = couchbase;
         _store = store;
+        _projectDirectory = projectDirectory;
         QueryEditor = new QueryEditorViewModel(couchbase, Buckets, Report);
         QueryEditor.PropertyChanged += OnQueryEditorChanged;
         // Before a connection is selected below: selecting one lists its saved queries.
@@ -501,7 +503,7 @@ public partial class MainViewModel : ObservableObject
         var collection = SelectedCollection!;
         var discriminator = Discriminator.Trim();
         var coverage = scan is null ? "the whole collection" : $"the first {scan:N0} documents";
-        var checkpointPath = ExportState.CheckpointPath(bucket, scope, collection, discriminator, scan);
+        var checkpointPath = ExportState.CheckpointPath(bucket, scope, collection, discriminator, scan, _projectDirectory);
 
         var state = ExportState.Load(checkpointPath);
         if (state is not null)
@@ -1654,17 +1656,16 @@ public partial class MainViewModel : ObservableObject
     private bool CanConnect() => !IsBusy && !string.IsNullOrWhiteSpace(ConnectionString);
 
     [RelayCommand(CanExecute = nameof(CanDisconnect))]
-    private async Task DisconnectAsync()
+    private Task DisconnectAsync() => RunGuarded("Disconnecting…", DisconnectProjectAsync);
+
+    internal async Task DisconnectProjectAsync()
     {
-        await RunGuarded("Disconnecting…", async () =>
-        {
-            await _couchbase.DisconnectAsync();
-            IsConnected = false;
-            ResetHierarchy();
-            ConnectionSummary = "";
-            IsConnectionPanelOpen = true;
-            Report("Disconnected.", StatusKind.Idle);
-        });
+        await _couchbase.DisconnectAsync();
+        IsConnected = false;
+        ResetHierarchy();
+        ConnectionSummary = "";
+        IsConnectionPanelOpen = true;
+        Report("Disconnected.", StatusKind.Idle);
     }
 
     private bool CanDisconnect() => IsConnected && !IsBusy;

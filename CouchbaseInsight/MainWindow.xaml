@@ -120,6 +120,7 @@
                         </Ellipse>
                         <TextBlock Style="{StaticResource Pill.Text}" Margin="7,0,0,0"
                                    Text="{Binding ConnectionSummary}"
+                                   ToolTip="{Binding ConnectionSummary}" MaxWidth="185" TextTrimming="CharacterEllipsis"
                                    Visibility="{Binding IsConnected, Converter={StaticResource BoolVis}}" />
                         <TextBlock Style="{StaticResource Pill.Text}" Margin="7,0,0,0"
                                    Text="Not connected"
@@ -131,6 +132,22 @@
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <ComboBox x:Name="ProjectPicker" Width="132" Margin="0,0,6,0"
+                                  DisplayMemberPath="Name" AutomationProperties.Name="Active project"
+                                  ToolTip="Switch project" />
+                        <Button Content="New project…" Style="{StaticResource Button.Small}"
+                                Click="NewProject_OnClick" />
+                    </StackPanel>
                     <Button Style="{StaticResource Button.Small}" Margin="0,0,8,0"
                             Command="{Binding ToggleConnectionPanelCommand}"
                             ToolTip="Show or hide the connection form">

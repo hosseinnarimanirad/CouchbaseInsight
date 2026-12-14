@@ -8,27 +8,25 @@ namespace CouchbaseInsight.Services;
 /// Persists connection profiles across two backends:
 /// <list type="bullet">
 ///   <item>non-secret metadata (name, connection string, username, external flag) as JSON under
-///   %APPDATA%\CouchbaseInsight\connections.json;</item>
+///   the project's connections.json;</item>
 ///   <item>each password in the Windows Credential Vault via <see cref="ICredentialStore"/>,
-///   keyed by <c>CouchbaseInsight:&lt;profileName&gt;</c>.</item>
+///   scoped to the project's ID and profile name. Default keeps its original credential keys.</item>
 /// </list>
 /// The split is hidden behind the <see cref="IConnectionStore"/> API.
 /// </summary>
 public class ConnectionStore : IConnectionStore
 {
-    private const string CredentialPrefix = "CouchbaseInsight:";
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     private readonly ICredentialStore _credentials;
     private readonly string _filePath;
+    private readonly string _credentialPrefix;
 
-    public ConnectionStore(ICredentialStore credentials)
+    public ConnectionStore(ICredentialStore credentials, string? projectDirectory = null, Guid projectId = default)
     {
         _credentials = credentials;
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "CouchbaseInsight");
-        _filePath = Path.Combine(dir, "connections.json");
+        _filePath = Path.Combine(projectDirectory ?? ProjectStore.AppDirectory, "connections.json");
+        _credentialPrefix = projectId == Guid.Empty ? "CouchbaseInsight:" : $"CouchbaseInsightProject:{projectId:N}:";
     }
 
     // On-disk shape: metadata only — no secret ever touches this file.
@@ -92,12 +90,12 @@ public class ConnectionStore : IConnectionStore
         }
 
         // 3. Reconcile: remove vault entries for profiles that no longer exist (deletes/renames).
-        foreach (var target in _credentials.Enumerate(CredentialPrefix))
+        foreach (var target in _credentials.Enumerate(_credentialPrefix))
         {
             if (!desiredTargets.Contains(target))
                 _credentials.Delete(target);
         }
     }
 
-    private static string TargetFor(string profileName) => CredentialPrefix + profileName;
+    private string TargetFor(string profileName) => _credentialPrefix + profileName;
 }

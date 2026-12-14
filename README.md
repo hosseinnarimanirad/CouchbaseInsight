@@ -11,6 +11,12 @@ are attached to, the toggle for the connection form, and the theme switch. Below
 form sit two tabs, **Schema explorer** and **Query**, each with its own collection picker: the
 two are unrelated jobs, so picking a collection in one never changes the other.
 
+**Projects.** Select **New project…** in the title bar, enter a name, and choose **Create**.
+Use the project picker to switch between local workspaces. Each workspace has its own saved
+connections, saved queries and Deep load checkpoints. Switching asks about unsaved query edits
+and disconnects the active cluster. The app reopens the last selected project on startup.
+Existing profiles and queries are available under **Default**.
+
 **Connecting.** The connection form is open on launch and folds itself away on a successful
 connect — after that it is a screenful of details nobody reads again that session. The
 *Connection* button in the title bar brings it back; a failed connect brings it back on its own,
@@ -183,11 +189,10 @@ connect time and says so in the diagnostics pane instead.
 Either source above is only a *first-run seed*. On startup the app migrates it into a saved
 connection profile, after which:
 
-- **Passwords** go to the Windows Credential Manager as generic credentials under the target prefix
-  `CouchbaseInsight:` — encrypted per-user by the OS, and auditable via Control Panel → Credential
-  Manager.
-- **Non-secret metadata** (profile name, connection string, username, external-resolution flag) goes
-  to `%APPDATA%\CouchbaseInsight\connections.json`.
+- **Passwords** go to Windows Credential Manager under `CouchbaseInsight:` for Default or
+  `CouchbaseInsightProject:<project-id>:` for other projects.
+- **Connection metadata** goes to `connections.json` in the workspace folder. Default uses
+  `%APPDATA%\CouchbaseInsight`, and each new project uses its own folder under `projects` there.
 
 Neither location is inside the repository. Deleting a profile in the app also removes its vault
 entry.
