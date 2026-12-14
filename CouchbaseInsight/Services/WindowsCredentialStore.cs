@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace CouchbaseInsight.Services;
@@ -46,12 +47,18 @@ public class WindowsCredentialStore : ICredentialStore
         }
     }
 
-    public string? ReadSecret(string target)
+    public string? ReadSecret(string target) => ReadSecret(target, throwOnError: false);
+
+    public string? ReadSecretForExport(string target) => ReadSecret(target, throwOnError: true);
+
+    private static string? ReadSecret(string target, bool throwOnError)
     {
         if (!CredRead(target, CRED_TYPE_GENERIC, 0, out var credPtr))
         {
-            if (Marshal.GetLastWin32Error() == ERROR_NOT_FOUND) return null;
-            return null; // any other read failure: treat as absent rather than crashing the load
+            var error = Marshal.GetLastWin32Error();
+            if (throwOnError && error != ERROR_NOT_FOUND)
+                throw new IOException($"Could not read a saved password from Windows Credential Manager (Win32 error {error}).");
+            return null;
         }
 
         try

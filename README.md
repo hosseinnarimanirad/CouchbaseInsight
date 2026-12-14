@@ -18,6 +18,13 @@ and disconnects the active cluster. The app reopens the last selected project on
 Existing profiles and queries are available under **Default**. To rename the current project,
 select the pencil button beside **New project…**. Renaming keeps the project open with its existing data.
 
+**Transfer a project.** Choose **Transfer… → Export project…** and set a password for the
+`.cbiproject` file. The encrypted archive contains the project's saved connection profiles and
+passwords, saved queries and local export files, including Deep load checkpoints. To restore it,
+choose **Transfer… → Import project…** and enter the same password. The import creates a separate
+project and adds a numeric suffix if that name is already in use. Cluster contents and files saved
+outside the project folder are outside the archive.
+
 **Connecting.** The connection form is open on launch and folds itself away on a successful
 connect — after that it is a screenful of details nobody reads again that session. The
 *Connection* button in the title bar brings it back; a failed connect brings it back on its own,

@@ -120,7 +120,7 @@
                         </Ellipse>
                         <TextBlock Style="{StaticResource Pill.Text}" Margin="7,0,0,0"
                                    Text="{Binding ConnectionSummary}"
-                                   ToolTip="{Binding ConnectionSummary}" MaxWidth="185" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding ConnectionSummary}" MaxWidth="140" TextTrimming="CharacterEllipsis"
                                    Visibility="{Binding IsConnected, Converter={StaticResource BoolVis}}" />
                         <TextBlock Style="{StaticResource Pill.Text}" Margin="7,0,0,0"
                                    Text="Not connected"
@@ -150,6 +150,16 @@
                         <Button Style="{StaticResource Button.Small.Icon}" Content="&#xE70F;"
                                 ToolTip="Rename project" AutomationProperties.Name="Rename project"
                                 Click="RenameProject_OnClick" />
+                        <Button Content="Transfer…" Style="{StaticResource Button.Small}" Margin="4,0,0,0"
+                                AutomationProperties.Name="Transfer project" Click="TransferProject_OnClick">
+                            <Button.ContextMenu>
+                                <ContextMenu Placement="Bottom" Background="{DynamicResource Brush.Window}"
+                                             Foreground="{DynamicResource Brush.Text}">
+                                    <MenuItem Header="Export project…" Click="ExportProject_OnClick" />
+                                    <MenuItem Header="Import project…" Click="ImportProject_OnClick" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
                     </StackPanel>
                     <Button Style="{StaticResource Button.Small}" Margin="0,0,8,0"
                             Command="{Binding ToggleConnectionPanelCommand}"

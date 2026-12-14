@@ -40,29 +40,42 @@ public class ConnectionStore : IConnectionStore
 
     public List<ConnectionProfile> Load()
     {
-        if (!File.Exists(_filePath))
-            return new List<ConnectionProfile>();
-
-        try
-        {
-            var json = File.ReadAllText(_filePath);
-            var stored = JsonSerializer.Deserialize<List<StoredProfile>>(json, JsonOptions)
-                         ?? new List<StoredProfile>();
-
-            return stored.Select(s => new ConnectionProfile
-            {
-                Name = s.Name,
-                ConnectionString = s.ConnectionString,
-                Username = s.Username,
-                Password = _credentials.ReadSecret(TargetFor(s.Name)) ?? string.Empty,
-                UseNetworkResolutionExternal = s.UseNetworkResolutionExternal
-            }).ToList();
-        }
+        try { return ReadProfiles(_credentials.ReadSecret); }
         catch
         {
             // Corrupt or unreadable file: start clean rather than crashing the app.
             return new List<ConnectionProfile>();
         }
+    }
+
+    internal List<ConnectionProfile> LoadForExport() => ReadProfiles(_credentials.ReadSecretForExport);
+
+    private List<ConnectionProfile> ReadProfiles(Func<string, string?> readSecret)
+    {
+        List<StoredProfile> stored;
+        try
+        {
+            stored = JsonSerializer.Deserialize<List<StoredProfile>>(File.ReadAllText(_filePath), JsonOptions)
+                     ?? throw new InvalidDataException("The saved connection list is empty or invalid.");
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return [];
+        }
+
+        return stored.Select(profile => new ConnectionProfile
+        {
+            Name = profile.Name,
+            ConnectionString = profile.ConnectionString,
+            Username = profile.Username,
+            Password = readSecret(TargetFor(profile.Name)) ?? string.Empty,
+            UseNetworkResolutionExternal = profile.UseNetworkResolutionExternal
+        }).ToList();
+    }
+
+    internal void DeleteCredentials(IEnumerable<ConnectionProfile> profiles)
+    {
+        foreach (var profile in profiles) _credentials.Delete(TargetFor(profile.Name));
     }
 
     public void Save(IEnumerable<ConnectionProfile> profiles)

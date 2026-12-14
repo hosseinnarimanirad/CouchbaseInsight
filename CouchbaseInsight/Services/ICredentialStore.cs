@@ -12,6 +12,9 @@ public interface ICredentialStore
     /// <summary>Returns the stored secret, or null when no credential exists for the target.</summary>
     string? ReadSecret(string target);
 
+    /// <summary>Reads a secret and reports vault failures so an archive cannot silently omit it.</summary>
+    string? ReadSecretForExport(string target) => ReadSecret(target);
+
     /// <summary>Deletes the credential for <paramref name="target"/>. No-op when absent.</summary>
     void Delete(string target);
 

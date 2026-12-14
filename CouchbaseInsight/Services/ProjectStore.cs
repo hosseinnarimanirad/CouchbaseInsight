@@ -31,9 +31,11 @@ internal sealed class ProjectStore
     public IEnumerable<WorkspaceProject> Projects => ListProjects(_catalog);
     public WorkspaceProject ActiveProject => Projects.First(project => project.Id == _catalog.ActiveId);
 
-    public static string DirectoryFor(WorkspaceProject project) => project.Id == Guid.Empty
-        ? AppDirectory
-        : Path.Combine(AppDirectory, "projects", project.Id.ToString("N"));
+    public string DirectoryFor(WorkspaceProject project)
+    {
+        var directory = Path.GetDirectoryName(_filePath)!;
+        return project.Id == Guid.Empty ? directory : Path.Combine(directory, "projects", project.Id.ToString("N"));
+    }
 
     public static string? NameError(string name, IEnumerable<WorkspaceProject> projects)
     {
@@ -63,6 +65,23 @@ internal sealed class ProjectStore
             : catalog with { Projects = catalog.Projects.Select(project =>
                 project.Id == id ? project with { Name = name } : project).ToArray() };
     }, keepCurrentSelection: true);
+
+    internal WorkspaceProject AddImported(WorkspaceProject project)
+    {
+        Update(catalog =>
+        {
+            var names = ListProjects(catalog).Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var name = project.Name;
+            for (var number = 2; !names.Add(name); number++)
+            {
+                var suffix = $" ({number})";
+                name = project.Name[..Math.Min(project.Name.Length, MaxNameLength - suffix.Length)].TrimEnd() + suffix;
+            }
+            project = project with { Name = name };
+            return catalog with { Projects = [.. catalog.Projects, project] };
+        }, keepCurrentSelection: true);
+        return project;
+    }
 
     public void Select(Guid id) => Update(catalog =>
     {

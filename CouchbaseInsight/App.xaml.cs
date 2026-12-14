@@ -21,13 +21,13 @@ public partial class App : Application
         // flashing the dictionary that App.xaml happened to merge.
         ThemeManager.Apply(ThemeManager.Preferred());
 
-        var window = new MainWindow(new ProjectStore(), CreateProjectViewModel);
+        var projects = new ProjectStore();
+        var window = new MainWindow(projects, project => CreateProjectViewModel(project, projects.DirectoryFor(project)));
         window.Show();
     }
 
-    private MainViewModel CreateProjectViewModel(WorkspaceProject project)
+    private MainViewModel CreateProjectViewModel(WorkspaceProject project, string directory)
     {
-        var directory = ProjectStore.DirectoryFor(project);
         var store = new ConnectionStore(new WindowsCredentialStore(), directory, project.Id);
         var profiles = store.Load();
         if (project.Id == Guid.Empty && !_defaultProjectLoaded)
