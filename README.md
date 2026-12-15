@@ -1,15 +1,19 @@
 # CouchbaseInsight
 
-A WPF desktop tool for exploring Couchbase clusters: browse scopes and collections, infer document
-schemas, inspect distinct field values, and write, save and run N1QL queries, with writes kept behind
-a switch and a confirmation.
+A WPF desktop tool for exploring Couchbase clusters: browse collections and manage documents, infer
+document schemas, inspect distinct field values, and write, save and run N1QL queries.
 
 ## The window
 
 The app draws its own title bar. It carries the wordmark, a status chip naming the cluster you
 are attached to, the toggle for the connection form, and the theme switch. Below the connection
-form sit two tabs, **Schema explorer** and **Query**, each with its own collection picker: the
-two are unrelated jobs, so picking a collection in one never changes the other.
+form sit **Query**, **Schema explorer**, and **Documents**, each with its own collection selection.
+
+**Documents.** Collections are listed by bucket and scope. Select a collection to browse 50 documents
+at a time, or enter an exact Couchbase document key and choose **Find**. Browsing uses SQL++ and a
+suitable index. Key lookup uses the data service directly. **Table** shows the fields on the current
+page, and **JSON** shows the selected document. Turn on **Allow writes** to create a document, duplicate
+the selected body under a new key, or delete the selected document after confirming its key and location.
 
 **Projects.** Select **New project…** in the title bar, enter a name, and choose **Create**.
 Use the project picker to switch between local workspaces. Each workspace has its own saved

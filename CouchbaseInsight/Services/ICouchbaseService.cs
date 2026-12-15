@@ -1,4 +1,5 @@
 using CouchbaseInsight.Models;
+using System.Text.Json;
 
 namespace CouchbaseInsight.Services;
 
@@ -22,6 +23,11 @@ public interface ICouchbaseService : IAsyncDisposable
 
     Task<IReadOnlyList<string>> GetBucketsAsync();
     Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket);
+
+    Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(DocumentCollection collection, string? afterKey, int limit);
+    Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key);
+    Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document);
+    Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas);
 
     /// <summary>The collection's document count (from its item count, not a scan).</summary>
     Task<long> CountDocumentsAsync(

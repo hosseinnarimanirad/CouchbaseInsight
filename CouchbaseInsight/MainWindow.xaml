@@ -1245,6 +1245,9 @@
                     </DockPanel>
                 </TabItem>
 
+                <TabItem Header="Documents">
+                    <v:DocumentsView Fields="{Binding DocumentFields}" HasBodyColumn="{Binding HasNonObjectDocuments}" />
+                </TabItem>
             </TabControl>
         </DockPanel>
 

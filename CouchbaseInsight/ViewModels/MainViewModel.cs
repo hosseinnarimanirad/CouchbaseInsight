@@ -208,7 +208,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Tab positions in the window, in XAML order: Query first, the default.</summary>
     private const int QueryTab = 0;
 
-    /// <summary>The window's tab: <see cref="QueryTab"/> or the Schema explorer.</summary>
+    /// <summary>The window's selected tab.</summary>
     [ObservableProperty] private int _selectedTabIndex = QueryTab;
 
     /// <summary>The filtered views the window binds to. Same underlying collections as above.</summary>
@@ -1651,6 +1651,8 @@ public partial class MainViewModel : ObservableObject
             // The Query tab starts on the same default, then goes its own way.
             QueryEditor.Picker.SelectedBucket ??= Buckets[0];
         }
+
+        if (SelectedTabIndex == DocumentsTab) LoadDocumentCollectionsIfNeeded();
     }
 
     private bool CanConnect() => !IsBusy && !string.IsNullOrWhiteSpace(ConnectionString);
@@ -1892,6 +1894,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ResetHierarchy()
     {
+        ResetDocumentExplorer();
         ClearLoaded();
         Buckets.Clear();
         Scopes.Clear();

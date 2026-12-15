@@ -37,7 +37,11 @@ public partial class MainViewModel
         !string.IsNullOrWhiteSpace(CurrentStatement) &&
         StatementClassifier.Classify(CurrentStatement) == QueryKind.Write;
 
-    partial void OnIsConnectedChanged(bool value) => AllowWrites = false;
+    partial void OnIsConnectedChanged(bool value)
+    {
+        AllowWrites = false;
+        UpdateDocumentCommands();
+    }
 
     private void RequestWrite(string statement)
     {

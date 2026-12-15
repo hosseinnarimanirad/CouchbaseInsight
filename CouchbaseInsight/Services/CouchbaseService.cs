@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Couchbase;
+using Couchbase.Core.Exceptions.KeyValue;
 using Couchbase.Core.IO.Serializers;
 using Couchbase.Diagnostics;
+using Couchbase.KeyValue;
 using Couchbase.Query;
 using CouchbaseInsight.Models;
 
@@ -130,6 +132,59 @@ public class CouchbaseService : ICouchbaseService
             .ToList();
     }
 
+    public async Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(
+        DocumentCollection collection, string? afterKey, int limit)
+    {
+        var target = Keyspace(collection.Bucket, collection.Scope, collection.Name);
+        var statement =
+            $"SELECT META(d).id AS k, META(d).cas AS cas, d AS doc FROM {target} AS d " +
+            (afterKey is null ? "" : "WHERE META(d).id > $after ") +
+            "ORDER BY META(d).id LIMIT $limit";
+        var options = new QueryOptions().Readonly(true)
+            .ScanConsistency(QueryScanConsistency.RequestPlus).Parameter("limit", limit);
+        if (afterKey is not null) options.Parameter("after", afterKey);
+
+        var result = await EnsureConnected().QueryAsync<JsonElement>(statement, options);
+        var documents = new List<DocumentRow>();
+        await foreach (var row in result)
+            documents.Add(ReadDocumentRow(row));
+        return documents;
+    }
+
+    public async Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key)
+    {
+        var target = await GetCollectionAsync(collection);
+        try
+        {
+            using var result = await target.GetAsync(key);
+            return new DocumentRow(key, result.ContentAs<JsonElement>(), 0, result.Cas);
+        }
+        catch (DocumentNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    public async Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document)
+    {
+        var target = await GetCollectionAsync(collection);
+        var result = await target.InsertAsync(key, document);
+        return new DocumentRow(key, document, 0, result.Cas);
+    }
+
+    public async Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas)
+    {
+        if (cas == 0) throw new ArgumentOutOfRangeException(nameof(cas));
+        var target = await GetCollectionAsync(collection);
+        await target.RemoveAsync(key, options => options.Cas(cas));
+    }
+
+    private async Task<ICouchbaseCollection> GetCollectionAsync(DocumentCollection collection)
+    {
+        var bucket = await EnsureConnected().BucketAsync(collection.Bucket);
+        return bucket.Scope(collection.Scope).Collection(collection.Name);
+    }
+
     public async Task<long> CountDocumentsAsync(
         string bucket, string scope, string collection, CancellationToken cancellationToken = default)
     {
@@ -170,16 +225,23 @@ public class CouchbaseService : ICouchbaseService
         var result = await cluster.QueryAsync<JsonElement>(statement, ForBatchWork(options));
         await foreach (var row in result.WithCancellation(cancellationToken))
         {
-            if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("k", out var key)) continue;
-            // A binary (non-JSON) document has a key but no doc: hand it on as Undefined.
-            var doc = row.TryGetProperty("doc", out var d) ? d : default;
-            var exp = row.TryGetProperty("exp", out var e) && e.ValueKind == JsonValueKind.Number &&
-                      e.TryGetInt64(out var expValue) ? expValue : 0;
-            // A CAS is a 64-bit unsigned integer: read it as one, not through a double.
-            var cas = row.TryGetProperty("cas", out var c) && c.ValueKind == JsonValueKind.Number &&
-                      c.TryGetUInt64(out var casValue) ? casValue : 0UL;
-            yield return new DocumentRow(key.GetString() ?? "", doc, exp, cas);
+            if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("k", out _)) continue;
+            yield return ReadDocumentRow(row);
         }
+    }
+
+    private static DocumentRow ReadDocumentRow(JsonElement row)
+    {
+        // SQL++ omits the body for binary documents.
+        var body = row.TryGetProperty("doc", out var doc) ? doc : default;
+        var expiry = row.TryGetProperty("exp", out var exp) && exp.ValueKind == JsonValueKind.Number &&
+            exp.TryGetInt64(out var seconds) ? seconds : 0;
+        var cas = row.TryGetProperty("cas", out var version) ? version : default;
+        ulong versionNumber = 0;
+        if (cas.ValueKind == JsonValueKind.Number && !cas.TryGetUInt64(out versionNumber) &&
+            cas.TryGetInt64(out var signedVersion))
+            versionNumber = unchecked((ulong)signedVersion);
+        return new DocumentRow(row.GetProperty("k").GetString() ?? "", body, expiry, versionNumber);
     }
 
     private const int FetchBatch = 256;
