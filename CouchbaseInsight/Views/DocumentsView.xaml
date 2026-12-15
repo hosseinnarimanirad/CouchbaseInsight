@@ -10,6 +10,18 @@
                 <PropertyGroupDescription PropertyName="Scope" />
             </CollectionViewSource.GroupDescriptions>
         </CollectionViewSource>
+        <Style x:Key="CollectionGroup" TargetType="GroupItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupItem">
+                        <Expander IsExpanded="True" Header="{TemplateBinding Content}"
+                                  HeaderTemplate="{TemplateBinding ContentTemplate}">
+                            <ItemsPresenter />
+                        </Expander>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <Grid Margin="0,10,0,0">
@@ -45,26 +57,31 @@
                              Background="Transparent" BorderThickness="0" Padding="6"
                              AutomationProperties.Name="Collections grouped by bucket and scope">
                         <ListBox.GroupStyle>
-                            <GroupStyle>
+                            <GroupStyle ContainerStyle="{StaticResource CollectionGroup}">
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,10,6,3"
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
                             </GroupStyle>
                             <GroupStyle>
+                                <GroupStyle.ContainerStyle>
+                                    <Style TargetType="GroupItem" BasedOn="{StaticResource CollectionGroup}">
+                                        <Setter Property="Margin" Value="12,0,0,0" />
+                                    </Style>
+                                </GroupStyle.ContainerStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Caption}"
-                                                   Margin="14,6,6,2" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
                             </GroupStyle>
                         </ListBox.GroupStyle>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource EntryItem}">
-                                <Setter Property="Margin" Value="17,0,0,1" />
+                                <Setter Property="Margin" Value="29,0,0,1" />
                                 <Setter Property="ToolTip" Value="{Binding Path}" />
                             </Style>
                         </ListBox.ItemContainerStyle>

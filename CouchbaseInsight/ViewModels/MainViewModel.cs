@@ -1619,6 +1619,7 @@ public partial class MainViewModel : ObservableObject
     {
         await RunGuarded("Connecting…", async () =>
         {
+            IsConnected = false;
             ResetHierarchy();
             Diagnostics = await _couchbase.ConnectAsync(new ConnectionSettings
             {
@@ -1636,7 +1637,9 @@ public partial class MainViewModel : ObservableObject
 
             // The form has done its job; the rest of the window is what matters now.
             IsConnectionPanelOpen = false;
-            Report($"Connected. {Buckets.Count} bucket(s) found.", StatusKind.Ok);
+            await LoadDocumentCollectionsAsync(buckets);
+            if (StatusLevel == StatusKind.Ok)
+                Report($"Connected. {Buckets.Count} bucket(s), {DocumentCollections.Count} collection(s) found.", StatusKind.Ok);
         });
 
         // A failed connect is a form to correct, so put the form back.
@@ -1651,8 +1654,6 @@ public partial class MainViewModel : ObservableObject
             // The Query tab starts on the same default, then goes its own way.
             QueryEditor.Picker.SelectedBucket ??= Buckets[0];
         }
-
-        if (SelectedTabIndex == DocumentsTab) LoadDocumentCollectionsIfNeeded();
     }
 
     private bool CanConnect() => !IsBusy && !string.IsNullOrWhiteSpace(ConnectionString);

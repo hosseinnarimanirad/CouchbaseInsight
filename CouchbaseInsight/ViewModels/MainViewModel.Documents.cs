@@ -11,13 +11,11 @@ namespace CouchbaseInsight.ViewModels;
 
 public partial class MainViewModel
 {
-    private const int DocumentsTab = 2;
     private const int DocumentPageSize = 50;
     private readonly Stack<string?> _previousDocumentPages = new();
     private string? _documentPageStart;
     private string? _nextDocumentPage;
     private bool _documentsShowingSearch;
-    private bool _documentCollectionsLoaded;
 
     [ObservableProperty] private IReadOnlyList<DocumentCollection> _documentCollections = [];
     [ObservableProperty] private DocumentCollection? _selectedDocumentCollection;
@@ -29,25 +27,16 @@ public partial class MainViewModel
     [ObservableProperty] private string _selectedDocumentJson = "";
     [ObservableProperty] private string _documentListSummary = "Select a collection to browse or find a document.";
 
-    partial void OnSelectedTabIndexChanged(int value)
-    {
-        if (value == DocumentsTab) LoadDocumentCollectionsIfNeeded();
-    }
-
-    private void LoadDocumentCollectionsIfNeeded()
-    {
-        if (!_documentCollectionsLoaded && CanLoadDocumentCollections())
-            _ = LoadDocumentCollectionsAsync();
-    }
-
     private bool CanLoadDocumentCollections() => IsConnected && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanLoadDocumentCollections))]
     private Task LoadDocumentCollectionsAsync() => RunGuarded("Loading collections…", async () =>
+        await LoadDocumentCollectionsAsync(await _couchbase.GetBucketsAsync()));
+
+    private async Task LoadDocumentCollectionsAsync(IReadOnlyList<string> buckets)
     {
         var collections = new List<DocumentCollection>();
         var failures = new List<string>();
-        var buckets = await _couchbase.GetBucketsAsync();
         foreach (var bucket in buckets)
         {
             IReadOnlyList<ScopeInfo> scopes;
@@ -68,7 +57,6 @@ public partial class MainViewModel
 
         SelectedDocumentCollection = null;
         DocumentCollections = collections;
-        _documentCollectionsLoaded = true;
         DocumentListSummary = collections.Count == 0
             ? "No collections available. Refresh to try again."
             : "Select a collection to browse or find a document.";
@@ -81,7 +69,7 @@ public partial class MainViewModel
         {
             Report($"Found {collections.Count} collection(s).", StatusKind.Ok);
         }
-    });
+    }
 
     partial void OnSelectedDocumentCollectionChanged(DocumentCollection? value)
     {
@@ -113,7 +101,6 @@ public partial class MainViewModel
     {
         SelectedDocumentCollection = null;
         DocumentCollections = [];
-        _documentCollectionsLoaded = false;
         DocumentListSummary = "Select a collection to browse or find a document.";
     }
 

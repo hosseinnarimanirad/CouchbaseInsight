@@ -9,7 +9,8 @@ The app draws its own title bar. It carries the wordmark, a status chip naming t
 are attached to, the toggle for the connection form, and the theme switch. Below the connection
 form sit **Query**, **Schema explorer**, and **Documents**, each with its own collection selection.
 
-**Documents.** Collections are listed by bucket and scope. Select a collection to browse 50 documents
+**Documents.** Connecting loads the collection list. Expand or collapse each bucket and scope, and use
+**Refresh** to reload the list. Select a collection to browse 50 documents
 at a time, or enter an exact Couchbase document key and choose **Find**. Browsing uses SQL++ and a
 suitable index. Key lookup uses the data service directly. **Table** shows the fields on the current
 page, and **JSON** shows the selected document. Turn on **Allow writes** to create a document, duplicate
