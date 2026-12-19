@@ -92,7 +92,7 @@ public interface ICouchbaseService : IAsyncDisposable
 
     /// <summary>Samples up to <paramref name="limit"/> documents from a collection and returns the discovered fields.</summary>
     Task<IReadOnlyList<FieldInfo>> GetCollectionFieldsAsync(
-        string bucket, string scope, string collection, int limit = 500);
+        string bucket, string scope, string collection, int limit = 500, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes an arbitrary N1QL statement and returns its rows as a pretty-printed JSON array,

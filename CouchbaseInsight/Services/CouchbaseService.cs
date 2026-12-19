@@ -453,15 +453,16 @@ public class CouchbaseService : ICouchbaseService
     private static readonly TimeSpan PageTimeout = TimeSpan.FromHours(3);
 
     public async Task<IReadOnlyList<FieldInfo>> GetCollectionFieldsAsync(
-        string bucket, string scope, string collection, int limit = 500)
+        string bucket, string scope, string collection, int limit = 500, CancellationToken cancellationToken = default)
     {
         var cluster = EnsureConnected();
         var keyspace = Keyspace(bucket, scope, collection);
         var statement = $"SELECT c.* FROM {keyspace} AS c LIMIT {limit}";
-        var result = await cluster.QueryAsync<JsonElement>(statement);
+        var result = await cluster.QueryAsync<JsonElement>(statement,
+            new QueryOptions().Readonly(true).CancellationToken(cancellationToken));
 
         var analyzer = new SchemaAnalyzer();
-        await foreach (var row in result)
+        await foreach (var row in result.WithCancellation(cancellationToken))
             analyzer.Add(row);
 
         return analyzer.Build(collection).Fields;

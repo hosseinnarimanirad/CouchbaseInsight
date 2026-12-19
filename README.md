@@ -23,6 +23,12 @@ and disconnects the active cluster. The app reopens the last selected project on
 Existing profiles and queries are available under **Default**. To rename the current project,
 select the pencil button beside **New project…**. Renaming keeps the project open with its existing data.
 
+**Project catalog.** Select **Refresh catalog** in the **Project catalog** tab to visit each saved
+connection in the active project and store its buckets, scopes, collections, and field names and types
+inferred from up to 500 documents per collection. Browse or search the saved catalog offline. Select
+a result and choose **Open in Schema explorer** or press Enter to connect automatically and navigate
+to its bucket, scope, or collection. Check **Catalog issues** for sources that could not be refreshed.
+
 **Transfer a project.** Choose **Transfer… → Export project…** and set a password for the
 `.cbiproject` file. The encrypted archive contains the project's saved connection profiles and
 passwords, saved queries and local export files, including Deep load checkpoints. To restore it,

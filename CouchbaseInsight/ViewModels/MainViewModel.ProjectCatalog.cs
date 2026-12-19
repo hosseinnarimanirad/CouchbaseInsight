@@ -1,0 +1,228 @@
+using System.IO;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CouchbaseInsight.Models;
+using CouchbaseInsight.Services;
+
+namespace CouchbaseInsight.ViewModels;
+
+public sealed record CatalogResult(
+    string Connection, string? Bucket = null, string? Scope = null, string? Collection = null,
+    string? Field = null, string? Types = null)
+{
+    public string Kind => Field is not null ? "Field" : Collection is not null ? "Collection" :
+        Scope is not null ? "Scope" : Bucket is not null ? "Bucket" : "Connection";
+
+    public string Path { get; } = string.Join(" / ", new[] { Connection, Bucket, Scope, Collection, Field }
+        .OfType<string>());
+
+    public string Name => Field ?? Collection ?? Scope ?? Bucket ?? Connection;
+}
+
+public partial class MainViewModel
+{
+    private const int SchemaExplorerTab = 1;
+    private readonly Dictionary<string, CatalogConnection> _catalog = new(StringComparer.OrdinalIgnoreCase);
+    private ProjectSchemaCatalog _catalogStore = null!;
+    private CatalogResult[] _catalogEntries = [];
+    private ConnectionSettings? _activeSettings;
+    private Task _schemaScopesLoaded = Task.CompletedTask;
+
+    [ObservableProperty] private string _catalogSearch = "";
+    [ObservableProperty] private string _catalogSummary = "";
+    [ObservableProperty] private string _catalogIssues = "";
+    [ObservableProperty] private IReadOnlyList<CatalogResult> _catalogResults = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenCatalogResultCommand))]
+    private CatalogResult? _selectedCatalogResult;
+
+    private void InitProjectCatalog()
+    {
+        _catalogStore = new ProjectSchemaCatalog(_projectDirectory ?? ProjectStore.AppDirectory);
+        try
+        {
+            foreach (var connection in _catalogStore.Load())
+                _catalog[connection.Name] = connection;
+            RebuildCatalogResults();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _catalog.Clear();
+            RebuildCatalogResults();
+            CatalogIssues = $"Could not read the saved catalog. {ExceptionReport.Summarize(ex)}";
+        }
+    }
+
+    private void RebuildCatalogResults()
+    {
+        _catalogEntries = SavedConnections.SelectMany(profile =>
+            CatalogEntries(profile.Name, _catalog.GetValueOrDefault(profile.Name))).ToArray();
+        var indexed = SavedConnections.Select(profile => _catalog.GetValueOrDefault(profile.Name))
+            .OfType<CatalogConnection>().ToArray();
+        CatalogSummary = SavedConnections.Count == 0 ? "Save a connection to build this project's catalog." :
+            indexed.Length == 0 ? "Refresh catalog to index this project's saved connections." :
+            $"{indexed.Length} of {SavedConnections.Count} connections indexed · " +
+            $"Last refresh {indexed.Max(connection => connection.RefreshedAt).ToLocalTime():g}";
+        FilterCatalog();
+        RefreshCatalogCommand.NotifyCanExecuteChanged();
+    }
+
+    private static IEnumerable<CatalogResult> CatalogEntries(string name, CatalogConnection? connection)
+    {
+        yield return new CatalogResult(name);
+        if (connection is null) yield break;
+
+        foreach (var bucket in connection.Buckets)
+        {
+            yield return new CatalogResult(name, bucket.Name);
+            foreach (var scope in bucket.Scopes)
+            {
+                yield return new CatalogResult(name, bucket.Name, scope.Name);
+                foreach (var collection in scope.Collections)
+                {
+                    yield return new CatalogResult(name, bucket.Name, scope.Name, collection.Name);
+                    foreach (var field in collection.Fields ?? [])
+                        yield return new CatalogResult(name, bucket.Name, scope.Name, collection.Name,
+                            field.Name, field.Types);
+                }
+            }
+        }
+    }
+
+    partial void OnCatalogSearchChanged(string value) => FilterCatalog();
+
+    private void FilterCatalog()
+    {
+        var search = CatalogSearch.Trim();
+        CatalogResults = search.Length == 0
+            ? _catalogEntries.Where(result => result.Field is null).ToArray()
+            : _catalogEntries.Where(result => (search.Contains('/') ? result.Path : result.Name)
+                .Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    private bool CanRefreshCatalog() => !IsBusy && SavedConnections.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanRefreshCatalog))]
+    private Task RefreshCatalogAsync() => RunGuarded("Refreshing project catalog…", async ct =>
+    {
+        var failures = new List<string>();
+        var updated = 0;
+        CatalogIssues = "";
+        try
+        {
+            await using var service = new CouchbaseService();
+            foreach (var profile in SavedConnections)
+            {
+                ct.ThrowIfCancellationRequested();
+                SetActivity($"Connecting to {profile.Name}");
+                try
+                {
+                    _catalog[profile.Name] = await ProjectSchemaCatalog.ReadConnectionAsync(
+                        service, profile, _catalog.GetValueOrDefault(profile.Name),
+                        SetActivity, failures.Add, ct);
+                    updated++;
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    failures.Add($"{profile.Name}: {ExceptionReport.Summarize(ex)}");
+                }
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (updated > 0) SaveCatalog();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                failures.Add($"Could not save the catalog. {ExceptionReport.Summarize(ex)}");
+            }
+            RebuildCatalogResults();
+            CatalogIssues = string.Join(Environment.NewLine, failures);
+        }
+
+        ct.ThrowIfCancellationRequested();
+        Report(failures.Count == 0 ? $"Refreshed {updated} connection(s)." :
+            $"Refreshed with {failures.Count} issue(s). See Project catalog for details.",
+            failures.Count == 0 ? StatusKind.Ok : StatusKind.Error);
+    }, cancellable: true);
+
+    private void SaveCatalog() => _catalogStore.Save(SavedConnections
+        .Select(profile => _catalog.GetValueOrDefault(profile.Name))
+        .OfType<CatalogConnection>().ToArray());
+
+    private void InvalidateCatalog(string name)
+    {
+        if (!_catalog.Remove(name)) return;
+        try
+        {
+            SaveCatalog();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            CatalogIssues = $"Could not update the saved catalog. {ExceptionReport.Summarize(ex)}";
+        }
+    }
+
+    private bool CanOpenCatalogResult() => !IsBusy && SelectedCatalogResult is not null;
+
+    [RelayCommand(CanExecute = nameof(CanOpenCatalogResult))]
+    private async Task OpenCatalogResultAsync()
+    {
+        if (SelectedCatalogResult is not { } result ||
+            SavedConnections.FirstOrDefault(profile => profile.Name == result.Connection) is not { } profile)
+            return;
+
+        if (SelectedConnection == profile)
+            LoadConnectionProfile(profile);
+        else
+            SelectedConnection = profile;
+        var settings = profile.ToSettings();
+        if (!IsConnected || !SameConnection(_activeSettings, settings) ||
+            (result.Bucket is not null && !Buckets.Contains(result.Bucket)))
+            await ConnectToAsync(settings, selectDefaults: result.Bucket is null);
+        if (!IsConnected) return;
+
+        if (result.Bucket is { } bucket)
+        {
+            if (!Buckets.Contains(bucket))
+            {
+                ReportMissingCatalogResult(result);
+                return;
+            }
+
+            if (SelectedBucket == bucket && result.Scope is { } scope &&
+                !Scopes.Any(item => item.Name == scope &&
+                    (result.Collection is null || item.Collections.Contains(result.Collection))))
+                SelectedBucket = null;
+            SelectedBucket = bucket;
+            await _schemaScopesLoaded;
+
+            var targetScope = Scopes.FirstOrDefault(item => item.Name == result.Scope);
+            if (result.Scope is not null && (targetScope is null ||
+                (result.Collection is not null && !targetScope.Collections.Contains(result.Collection))))
+            {
+                ReportMissingCatalogResult(result);
+                return;
+            }
+
+            if (IsOffline) ClearLoaded();
+            SelectedScope = targetScope;
+            SelectedCollection = result.Collection;
+            QueryEditor.Picker.SelectedBucket ??= bucket;
+        }
+
+        SelectedTabIndex = SchemaExplorerTab;
+    }
+
+    private void ReportMissingCatalogResult(CatalogResult result) =>
+        Report($"'{result.Path}' could not be found. Refresh the project catalog.", StatusKind.Error);
+
+    private static bool SameConnection(ConnectionSettings? first, ConnectionSettings second) =>
+        first is not null && first.ConnectionString == second.ConnectionString &&
+        first.Username == second.Username && first.Password == second.Password &&
+        first.UseNetworkResolutionExternal == second.UseNetworkResolutionExternal;
+}
