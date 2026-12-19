@@ -7,7 +7,8 @@ namespace CouchbaseInsight.Services;
 internal sealed record CatalogConnection(string Name, DateTimeOffset RefreshedAt, CatalogBucket[] Buckets);
 internal sealed record CatalogBucket(string Name, CatalogScope[] Scopes);
 internal sealed record CatalogScope(string Name, CatalogCollection[] Collections);
-internal sealed record CatalogCollection(string Name, CatalogField[]? Fields);
+internal sealed record CatalogCollection(string Name, CatalogField[]? Fields, bool SamplingUnavailable = false,
+    bool IsEmpty = false);
 internal sealed record CatalogField(string Name, string Types);
 
 internal sealed class ProjectSchemaCatalog(string directory)
@@ -92,19 +93,17 @@ internal sealed class ProjectSchemaCatalog(string directory)
                     var path = $"{profile.Name} / {bucket} / {scope.Name} / {collection}";
                     progress($"{bucketProgress} · Collection {++collectionIndex:N0} of {collectionCount:N0} in bucket" +
                         $"{Environment.NewLine}{path}");
-                    CatalogField[]? fields;
+                    var previousFields = oldScope?.Collections.FirstOrDefault(item => item.Name == collection)?.Fields;
                     try
                     {
-                        var sample = await service.GetCollectionFieldsAsync(
-                            bucket, scope.Name, collection, cancellationToken: ct);
-                        fields = sample.Select(field => new CatalogField(field.Name, field.Types)).ToArray();
+                        collections.Add(await ReadCollectionAsync(service, bucket, scope.Name, collection,
+                            previousFields, ct));
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {
                         reportFailure($"{path}: {ExceptionReport.Summarize(ex)}");
-                        fields = oldScope?.Collections.FirstOrDefault(item => item.Name == collection)?.Fields;
+                        collections.Add(new CatalogCollection(collection, previousFields));
                     }
-                    collections.Add(new CatalogCollection(collection, fields));
                 }
                 indexedScopes.Add(new CatalogScope(scope.Name, collections.ToArray()));
             }
@@ -112,5 +111,31 @@ internal sealed class ProjectSchemaCatalog(string directory)
         }
         ct.ThrowIfCancellationRequested();
         return new CatalogConnection(profile.Name, DateTimeOffset.UtcNow, buckets.ToArray());
+    }
+
+    private static async Task<CatalogCollection> ReadCollectionAsync(ICouchbaseService service, string bucket,
+        string scope, string collection, CatalogField[]? previousFields, CancellationToken ct)
+    {
+        try
+        {
+            var sample = await service.GetCollectionFieldsAsync(bucket, scope, collection, cancellationToken: ct);
+            return new CatalogCollection(collection,
+                sample.Select(field => new CatalogField(field.Name, field.Types)).ToArray());
+        }
+        catch (SchemaSamplingUnavailableException) when (!ct.IsCancellationRequested)
+        {
+            // COUNT(*) can use the item count even when there is no index for a document sample.
+            try
+            {
+                if (await service.CountDocumentsAsync(bucket, scope, collection, ct) == 0)
+                    return new CatalogCollection(collection, [], IsEmpty: true);
+            }
+            catch (Couchbase.CouchbaseException ex) when (CouchbaseService.IsMissingSchemaIndex(ex))
+            {
+                // Some query services also require an index for the count.
+            }
+            return new CatalogCollection(collection, previousFields is { Length: > 0 } ? previousFields : null,
+                SamplingUnavailable: true);
+        }
     }
 }

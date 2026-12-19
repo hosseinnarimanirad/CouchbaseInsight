@@ -18,6 +18,7 @@ public sealed record CatalogResult(
         .OfType<string>());
 
     public string Name => Field ?? Collection ?? Scope ?? Bucket ?? Connection;
+    public string? SchemaStatus { get; init; }
     public IReadOnlyList<CatalogResult> Children { get; init; } = [];
     public bool IsExpanded { get; set; }
 }
@@ -66,11 +67,16 @@ public partial class MainViewModel
             .OfType<CatalogConnection>().ToArray();
         var collections = indexed.SelectMany(connection => connection.Buckets)
             .SelectMany(bucket => bucket.Scopes).SelectMany(scope => scope.Collections).ToArray();
+        var unavailable = collections.Count(collection => collection.SamplingUnavailable);
+        var empty = collections.Count(collection => collection.IsEmpty);
+        var saved = collections.Count(collection => collection.Fields is not null && !collection.IsEmpty);
         HasProjectCatalog = indexed.Length > 0;
         CatalogSummary = SavedConnections.Count == 0 ? "Save a connection to build this project's catalog." :
             indexed.Length == 0 ? "Refresh catalog to index this project's saved connections." :
             $"{indexed.Length} of {SavedConnections.Count} connections discovered · " +
-            $"{collections.Count(collection => collection.Fields is not null)} of {collections.Length} collections with saved schema · " +
+            $"{saved} of {collections.Length} collections with saved schema · " +
+            (empty > 0 ? $"{empty} empty · " : "") +
+            (unavailable > 0 ? $"{unavailable} without a usable index or KV sampling · " : "") +
             $"Last refresh {indexed.Max(connection => connection.RefreshedAt).ToLocalTime():g}";
         FilterCatalog();
         RefreshCatalogCommand.NotifyCanExecuteChanged();
@@ -87,6 +93,7 @@ public partial class MainViewModel
                 var collections = scope.Collections.Select(collection =>
                     new CatalogResult(name, bucket.Name, scope.Name, collection.Name)
                     {
+                        SchemaStatus = CollectionStatus(collection),
                         Children = (collection.Fields ?? []).Select(field => new CatalogResult(
                             name, bucket.Name, scope.Name, collection.Name, field.Name, field.Types)).ToArray()
                     }).ToArray();
@@ -98,6 +105,14 @@ public partial class MainViewModel
             buckets.Add(new CatalogResult(name, bucket.Name) { Children = scopes });
         }
         return new CatalogResult(name) { Children = buckets };
+    }
+
+    private static string? CollectionStatus(CatalogCollection collection)
+    {
+        if (collection.IsEmpty) return "Empty";
+        if (collection.SamplingUnavailable)
+            return collection.Fields is null ? "Names only · sampling unavailable" : "Cached fields · sampling unavailable";
+        return collection.Fields is null ? "Names only" : null;
     }
 
     partial void OnCatalogSearchChanged(string value) => FilterCatalog();

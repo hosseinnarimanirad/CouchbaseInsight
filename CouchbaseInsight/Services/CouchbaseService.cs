@@ -15,6 +15,9 @@ using CouchbaseInsight.Models;
 
 namespace CouchbaseInsight.Services;
 
+internal sealed class SchemaSamplingUnavailableException(Exception inner) : InvalidOperationException(
+    "Field sampling requires a usable SQL++ index or KV sampling support on this cluster.", inner);
+
 public class CouchbaseService : ICouchbaseService
 {
     private static readonly TimeSpan ReadyTimeout = TimeSpan.FromSeconds(15);
@@ -496,7 +499,7 @@ public class CouchbaseService : ICouchbaseService
         }
     }
 
-    private static bool IsMissingSchemaIndex(CouchbaseException ex) =>
+    internal static bool IsMissingSchemaIndex(CouchbaseException ex) =>
         (ex.Context as QueryErrorContext)?.Errors?.Any(error => error.Code == 4000 &&
             error.Message?.Contains("No index available on keyspace", StringComparison.OrdinalIgnoreCase) == true) == true ||
         ex.Message.StartsWith("No index available on keyspace", StringComparison.OrdinalIgnoreCase);
@@ -526,9 +529,7 @@ public class CouchbaseService : ICouchbaseService
         }
         catch (FeatureNotAvailableException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new InvalidOperationException(
-                "Schema unavailable. This collection has no usable SQL++ index and the cluster does not support KV sampling.",
-                ex);
+            throw new SchemaSamplingUnavailableException(ex);
         }
 
         return analyzer.Build(collection.Name).Fields;

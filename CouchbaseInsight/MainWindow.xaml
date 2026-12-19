@@ -1313,6 +1313,8 @@
                                                        Margin="10,0,0,0" VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding Types}" Style="{StaticResource Text.Caption}"
                                                        Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding SchemaStatus}" Style="{StaticResource Text.Secondary}"
+                                                       VerticalAlignment="Center" />
                                         </StackPanel>
                                     </HierarchicalDataTemplate>
                                 </TreeView.ItemTemplate>
