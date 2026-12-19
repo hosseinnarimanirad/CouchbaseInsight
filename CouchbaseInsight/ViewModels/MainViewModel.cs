@@ -29,20 +29,23 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly ICouchbaseService _couchbase;
     private readonly IConnectionStore _store;
+    private readonly string? _projectDirectory;
     private CancellationTokenSource? _distinctValuesCts;
 
     public MainViewModel(
         ICouchbaseService couchbase, IConnectionStore store, IEnumerable<ConnectionProfile> profiles,
-        ISavedQueryStore queryStore)
+        ISavedQueryStore queryStore, string? projectDirectory = null)
     {
         _couchbase = couchbase;
         _store = store;
+        _projectDirectory = projectDirectory;
         QueryEditor = new QueryEditorViewModel(couchbase, Buckets, Report);
         QueryEditor.PropertyChanged += OnQueryEditorChanged;
         // Before a connection is selected below: selecting one lists its saved queries.
         InitSavedQueries(queryStore);
 
         foreach (var p in profiles) SavedConnections.Add(p);
+        InitProjectCatalog();
 
         // Filtering runs through the default views, so the lists the window binds to and the views
         // filtered here are the same object — there is no second copy to keep in step.
@@ -97,6 +100,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCatalogCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SearchProjectDocumentsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenProjectDocumentCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenCatalogResultCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveConnectionCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteConnectionCommand))]
     [NotifyCanExecuteChangedFor(nameof(LoadClassesCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeepLoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(RunQueryCommand))]
@@ -206,7 +215,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Tab positions in the window, in XAML order: Query first, the default.</summary>
     private const int QueryTab = 0;
 
-    /// <summary>The window's tab: <see cref="QueryTab"/> or the Schema explorer.</summary>
+    /// <summary>The window's selected tab.</summary>
     [ObservableProperty] private int _selectedTabIndex = QueryTab;
 
     /// <summary>The filtered views the window binds to. Same underlying collections as above.</summary>
@@ -501,7 +510,7 @@ public partial class MainViewModel : ObservableObject
         var collection = SelectedCollection!;
         var discriminator = Discriminator.Trim();
         var coverage = scan is null ? "the whole collection" : $"the first {scan:N0} documents";
-        var checkpointPath = ExportState.CheckpointPath(bucket, scope, collection, discriminator, scan);
+        var checkpointPath = ExportState.CheckpointPath(bucket, scope, collection, discriminator, scan, _projectDirectory);
 
         var state = ExportState.Load(checkpointPath);
         if (state is not null)
@@ -1545,8 +1554,11 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedConnectionChanged(ConnectionProfile? value)
     {
         ReloadSavedQueries();
-        if (value is null) return;
+        if (value is not null) LoadConnectionProfile(value);
+    }
 
+    private void LoadConnectionProfile(ConnectionProfile value)
+    {
         ConnectionName = value.Name;
         ConnectionString = value.ConnectionString;
         Username = value.Username;
@@ -1565,6 +1577,7 @@ public partial class MainViewModel : ObservableObject
         var existing = SavedConnections.FirstOrDefault(
             p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
+        var oldSettings = existing?.ToSettings();
         var profile = existing ?? new ConnectionProfile();
         profile.Name = name;
         profile.ConnectionString = ConnectionString;
@@ -1575,6 +1588,10 @@ public partial class MainViewModel : ObservableObject
         if (existing is null) SavedConnections.Add(profile);
 
         _store.Save(SavedConnections);
+        ResetProjectDocumentSearch();
+        if (oldSettings is not null && !SameConnection(oldSettings, profile.ToSettings()))
+            InvalidateCatalog(name);
+        RebuildCatalogResults();
         SelectedConnection = profile;
         // Say which it was: a name already in the list (any letter case) updates that connection.
         Report(existing is null
@@ -1589,7 +1606,7 @@ public partial class MainViewModel : ObservableObject
     private bool HasConnectionString() => !string.IsNullOrWhiteSpace(ConnectionString);
 
     private bool CanSaveConnection() =>
-        !string.IsNullOrWhiteSpace(ConnectionName) &&
+        !IsBusy && !string.IsNullOrWhiteSpace(ConnectionName) &&
         !string.IsNullOrWhiteSpace(ConnectionString);
 
     [RelayCommand(CanExecute = nameof(CanDeleteConnection))]
@@ -1602,7 +1619,10 @@ public partial class MainViewModel : ObservableObject
             return;
 
         SavedConnections.Remove(profile);
+        ResetProjectDocumentSearch();
         _store.Save(SavedConnections);
+        InvalidateCatalog(profile.Name);
+        RebuildCatalogResults();
         var removed = DeleteConnectionQueries(profile.Name);
         SelectedConnection = SavedConnections.FirstOrDefault();
         Report($"Deleted connection '{profile.Name}'" +
@@ -1610,31 +1630,38 @@ public partial class MainViewModel : ObservableObject
                $".{exportNote}", StatusKind.Ok);
     }
 
-    private bool CanDeleteConnection() => SelectedConnection is not null;
+    private bool CanDeleteConnection() => !IsBusy && SelectedConnection is not null;
 
     [RelayCommand(CanExecute = nameof(CanConnect))]
-    private async Task ConnectAsync()
+    private Task ConnectAsync() => ConnectToAsync(new ConnectionSettings
+    {
+        ConnectionString = ConnectionString,
+        Username = Username,
+        Password = Password,
+        UseNetworkResolutionExternal = UseNetworkResolutionExternal
+    }, selectDefaults: true);
+
+    private async Task ConnectToAsync(ConnectionSettings settings, bool selectDefaults)
     {
         await RunGuarded("Connecting…", async () =>
         {
+            IsConnected = false;
+            _activeSettings = null;
+            ConnectionSummary = "";
             ResetHierarchy();
-            Diagnostics = await _couchbase.ConnectAsync(new ConnectionSettings
-            {
-                ConnectionString = ConnectionString,
-                Username = Username,
-                Password = Password,
-                UseNetworkResolutionExternal = UseNetworkResolutionExternal
-            });
+            Diagnostics = await _couchbase.ConnectAsync(settings);
+            _activeSettings = settings;
             IsConnected = true;
 
             var buckets = await _couchbase.GetBucketsAsync();
             foreach (var b in buckets) Buckets.Add(b);
-
-            ConnectionSummary = DescribeTarget();
+            ConnectionSummary = DescribeTarget(settings.ConnectionString);
 
             // The form has done its job; the rest of the window is what matters now.
             IsConnectionPanelOpen = false;
-            Report($"Connected. {Buckets.Count} bucket(s) found.", StatusKind.Ok);
+            await LoadDocumentCollectionsAsync(buckets);
+            if (StatusLevel == StatusKind.Ok)
+                Report($"Connected. {Buckets.Count} bucket(s), {DocumentCollections.Count} collection(s) found.", StatusKind.Ok);
         });
 
         // A failed connect is a form to correct, so put the form back.
@@ -1643,7 +1670,7 @@ public partial class MainViewModel : ObservableObject
         // Start on the first bucket; its scopes then load and the first one is picked too. Done
         // after the connect has finished, because a selection made while it is still running
         // would find the window busy and load nothing.
-        else if (SelectedBucket is null && Buckets.Count > 0)
+        else if (selectDefaults && SelectedBucket is null && Buckets.Count > 0)
         {
             SelectedBucket = Buckets[0];
             // The Query tab starts on the same default, then goes its own way.
@@ -1654,17 +1681,17 @@ public partial class MainViewModel : ObservableObject
     private bool CanConnect() => !IsBusy && !string.IsNullOrWhiteSpace(ConnectionString);
 
     [RelayCommand(CanExecute = nameof(CanDisconnect))]
-    private async Task DisconnectAsync()
+    private Task DisconnectAsync() => RunGuarded("Disconnecting…", DisconnectProjectAsync);
+
+    internal async Task DisconnectProjectAsync()
     {
-        await RunGuarded("Disconnecting…", async () =>
-        {
-            await _couchbase.DisconnectAsync();
-            IsConnected = false;
-            ResetHierarchy();
-            ConnectionSummary = "";
-            IsConnectionPanelOpen = true;
-            Report("Disconnected.", StatusKind.Idle);
-        });
+        await _couchbase.DisconnectAsync();
+        IsConnected = false;
+        _activeSettings = null;
+        ResetHierarchy();
+        ConnectionSummary = "";
+        IsConnectionPanelOpen = true;
+        Report("Disconnected.", StatusKind.Idle);
     }
 
     private bool CanDisconnect() => IsConnected && !IsBusy;
@@ -1765,9 +1792,7 @@ public partial class MainViewModel : ObservableObject
         Classes.Clear();
         ClearSchema();
 
-        if (value is null) return;
-
-        _ = RunGuarded("Loading scopes…", async () =>
+        _schemaScopesLoaded = value is null ? Task.CompletedTask : RunGuarded("Loading scopes…", async () =>
         {
             var scopes = await _couchbase.GetScopesAsync(value);
             foreach (var s in scopes) Scopes.Add(s);
@@ -1859,10 +1884,10 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>The cluster for the title bar, from the connection string the SDK was given. No
     /// bucket: the Schema explorer and the Query tab each pick their own.</summary>
-    private string DescribeTarget()
+    private static string DescribeTarget(string connectionString)
     {
-        var seeds = ConnectionStringInspector.Inspect(ConnectionString).Seeds;
-        var host = seeds.Count > 0 ? seeds[0].Host : ConnectionString;
+        var seeds = ConnectionStringInspector.Inspect(connectionString).Seeds;
+        var host = seeds.Count > 0 ? seeds[0].Host : connectionString;
         var extra = seeds.Count > 1 ? $" +{seeds.Count - 1}" : "";
         return $"{host}{extra}";
     }
@@ -1891,6 +1916,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ResetHierarchy()
     {
+        ResetDocumentExplorer();
         ClearLoaded();
         Buckets.Clear();
         Scopes.Clear();
@@ -1914,7 +1940,8 @@ public partial class MainViewModel : ObservableObject
     /// never looks like nothing is happening; <paramref name="cancellable"/> adds a Cancel button
     /// that cancels the token handed to <paramref name="action"/>.
     /// </summary>
-    private async Task RunGuarded(string busyMessage, Func<CancellationToken, Task> action, bool cancellable)
+    private async Task RunGuarded(
+        string busyMessage, Func<CancellationToken, Task> action, bool cancellable, bool showImmediately = false)
     {
         if (IsBusy) return;
         IsBusy = true;
@@ -1929,11 +1956,16 @@ public partial class MainViewModel : ObservableObject
         _activityTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _activityTimer.Tick += (_, _) =>
         {
-            if (clock.Elapsed < ShowActivityAfter) return;
+            if (!showImmediately && clock.Elapsed < ShowActivityAfter) return;
             IsActivityVisible = true;
             RenderActivity();
         };
         _activityTimer.Start();
+        if (showImmediately)
+        {
+            RenderActivity();
+            IsActivityVisible = true;
+        }
 
         try
         {

@@ -1,4 +1,5 @@
 using CouchbaseInsight.Models;
+using System.Text.Json;
 
 namespace CouchbaseInsight.Services;
 
@@ -16,12 +17,18 @@ public interface ICouchbaseService : IAsyncDisposable
     /// cluster map. On failure throws <see cref="ClusterConnectException"/> carrying the same
     /// report plus the unwrapped exception chain.
     /// </summary>
-    Task<string> ConnectAsync(ConnectionSettings settings);
+    Task<string> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken = default);
 
     Task DisconnectAsync();
 
-    Task<IReadOnlyList<string>> GetBucketsAsync();
-    Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket);
+    Task<IReadOnlyList<string>> GetBucketsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(DocumentCollection collection, string? afterKey, int limit);
+    Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key, CancellationToken cancellationToken = default);
+    Task<bool> DocumentExistsAsync(DocumentCollection collection, string key, CancellationToken cancellationToken);
+    Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document);
+    Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas);
 
     /// <summary>The collection's document count (from its item count, not a scan).</summary>
     Task<long> CountDocumentsAsync(
@@ -86,7 +93,7 @@ public interface ICouchbaseService : IAsyncDisposable
 
     /// <summary>Samples up to <paramref name="limit"/> documents from a collection and returns the discovered fields.</summary>
     Task<IReadOnlyList<FieldInfo>> GetCollectionFieldsAsync(
-        string bucket, string scope, string collection, int limit = 500);
+        string bucket, string scope, string collection, int limit = 500, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Executes an arbitrary N1QL statement and returns its rows as a pretty-printed JSON array,

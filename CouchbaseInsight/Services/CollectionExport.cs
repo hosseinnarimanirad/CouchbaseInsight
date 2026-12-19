@@ -463,11 +463,10 @@ public sealed class ExportState
     private static readonly JsonSerializerOptions CheckpointJson = new() { WriteIndented = false };
 
     public static string CheckpointPath(
-        string bucket, string scope, string collection, string discriminator, long? maxDocuments)
+        string bucket, string scope, string collection, string discriminator, long? maxDocuments,
+        string? projectDirectory = null)
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "CouchbaseInsight", "exports");
+        var dir = Path.Combine(projectDirectory ?? ProjectStore.AppDirectory, "exports");
         Directory.CreateDirectory(dir);
         var coverage = maxDocuments is null ? "all" : $"first{maxDocuments}";
         var name = string.Join("_", $"{bucket}.{scope}.{collection}.{discriminator}.{coverage}"

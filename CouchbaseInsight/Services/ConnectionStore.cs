@@ -8,27 +8,25 @@ namespace CouchbaseInsight.Services;
 /// Persists connection profiles across two backends:
 /// <list type="bullet">
 ///   <item>non-secret metadata (name, connection string, username, external flag) as JSON under
-///   %APPDATA%\CouchbaseInsight\connections.json;</item>
+///   the project's connections.json;</item>
 ///   <item>each password in the Windows Credential Vault via <see cref="ICredentialStore"/>,
-///   keyed by <c>CouchbaseInsight:&lt;profileName&gt;</c>.</item>
+///   scoped to the project's ID and profile name. Default keeps its original credential keys.</item>
 /// </list>
 /// The split is hidden behind the <see cref="IConnectionStore"/> API.
 /// </summary>
 public class ConnectionStore : IConnectionStore
 {
-    private const string CredentialPrefix = "CouchbaseInsight:";
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     private readonly ICredentialStore _credentials;
     private readonly string _filePath;
+    private readonly string _credentialPrefix;
 
-    public ConnectionStore(ICredentialStore credentials)
+    public ConnectionStore(ICredentialStore credentials, string? projectDirectory = null, Guid projectId = default)
     {
         _credentials = credentials;
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "CouchbaseInsight");
-        _filePath = Path.Combine(dir, "connections.json");
+        _filePath = Path.Combine(projectDirectory ?? ProjectStore.AppDirectory, "connections.json");
+        _credentialPrefix = projectId == Guid.Empty ? "CouchbaseInsight:" : $"CouchbaseInsightProject:{projectId:N}:";
     }
 
     // On-disk shape: metadata only — no secret ever touches this file.
@@ -42,29 +40,42 @@ public class ConnectionStore : IConnectionStore
 
     public List<ConnectionProfile> Load()
     {
-        if (!File.Exists(_filePath))
-            return new List<ConnectionProfile>();
-
-        try
-        {
-            var json = File.ReadAllText(_filePath);
-            var stored = JsonSerializer.Deserialize<List<StoredProfile>>(json, JsonOptions)
-                         ?? new List<StoredProfile>();
-
-            return stored.Select(s => new ConnectionProfile
-            {
-                Name = s.Name,
-                ConnectionString = s.ConnectionString,
-                Username = s.Username,
-                Password = _credentials.ReadSecret(TargetFor(s.Name)) ?? string.Empty,
-                UseNetworkResolutionExternal = s.UseNetworkResolutionExternal
-            }).ToList();
-        }
+        try { return ReadProfiles(_credentials.ReadSecret); }
         catch
         {
             // Corrupt or unreadable file: start clean rather than crashing the app.
             return new List<ConnectionProfile>();
         }
+    }
+
+    internal List<ConnectionProfile> LoadForExport() => ReadProfiles(_credentials.ReadSecretForExport);
+
+    private List<ConnectionProfile> ReadProfiles(Func<string, string?> readSecret)
+    {
+        List<StoredProfile> stored;
+        try
+        {
+            stored = JsonSerializer.Deserialize<List<StoredProfile>>(File.ReadAllText(_filePath), JsonOptions)
+                     ?? throw new InvalidDataException("The saved connection list is empty or invalid.");
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return [];
+        }
+
+        return stored.Select(profile => new ConnectionProfile
+        {
+            Name = profile.Name,
+            ConnectionString = profile.ConnectionString,
+            Username = profile.Username,
+            Password = readSecret(TargetFor(profile.Name)) ?? string.Empty,
+            UseNetworkResolutionExternal = profile.UseNetworkResolutionExternal
+        }).ToList();
+    }
+
+    internal void DeleteCredentials(IEnumerable<ConnectionProfile> profiles)
+    {
+        foreach (var profile in profiles) _credentials.Delete(TargetFor(profile.Name));
     }
 
     public void Save(IEnumerable<ConnectionProfile> profiles)
@@ -92,12 +103,12 @@ public class ConnectionStore : IConnectionStore
         }
 
         // 3. Reconcile: remove vault entries for profiles that no longer exist (deletes/renames).
-        foreach (var target in _credentials.Enumerate(CredentialPrefix))
+        foreach (var target in _credentials.Enumerate(_credentialPrefix))
         {
             if (!desiredTargets.Contains(target))
                 _credentials.Delete(target);
         }
     }
 
-    private static string TargetFor(string profileName) => CredentialPrefix + profileName;
+    private string TargetFor(string profileName) => _credentialPrefix + profileName;
 }

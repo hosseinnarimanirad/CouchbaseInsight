@@ -1,15 +1,54 @@
 # CouchbaseInsight
 
-A WPF desktop tool for exploring Couchbase clusters: browse scopes and collections, infer document
-schemas, inspect distinct field values, and write, save and run N1QL queries, with writes kept behind
-a switch and a confirmation.
+A WPF desktop tool for exploring Couchbase clusters: browse collections and manage documents, infer
+document schemas, inspect distinct field values, and write, save and run N1QL queries.
 
 ## The window
 
 The app draws its own title bar. It carries the wordmark, a status chip naming the cluster you
 are attached to, the toggle for the connection form, and the theme switch. Below the connection
-form sit two tabs, **Schema explorer** and **Query**, each with its own collection picker: the
-two are unrelated jobs, so picking a collection in one never changes the other.
+form sit **Query**, **Schema explorer**, and **Documents**, each with its own collection selection.
+
+**Documents.** Connecting loads the collection list. Expand or collapse each bucket and scope, and use
+**Refresh** to reload the list. Select a collection to browse 50 documents
+at a time, or enter an exact Couchbase document key and choose **Find**. Browsing uses SQL++ and a
+suitable index. Key lookup uses the data service directly. **Table** shows the fields on the current
+page, and **JSON** shows the selected document. Turn on **Allow writes** to create a document, duplicate
+the selected body under a new key, or delete the selected document after confirming its key and location.
+
+**Projects.** Select **New project…** in the title bar, enter a name, and choose **Create**.
+Use the project picker to switch between local workspaces. Each workspace has its own saved
+connections, saved queries and Deep load checkpoints. Switching asks about unsaved query edits
+and disconnects the active cluster. The app reopens the last selected project on startup.
+Existing profiles and queries are available under **Default**. To rename the current project,
+select the pencil button beside **New project…**. Renaming keeps the project open with its existing data.
+
+**Find by ID.** Enter an exact document key and press Enter or **Search all collections**.
+The app uses **Project catalog** paths and checks the key live through the data service on every
+saved connection, including collections without indexes or sampled fields. It lists paths live
+when a connection has no usable catalog, a bucket listing failed, or a cached lookup fails.
+Enable **List collections live** to include newly added collections before the next catalog refresh.
+Cancel keeps matches found so far.
+Select a match to preview its JSON below the results. **Open document** opens it in **Documents**.
+
+**Project catalog.** On the first visit to an unbuilt catalog, the tab offers to connect to the
+project's saved connections. The progress card shows the completed connections, current bucket and
+collection, and a **Cancel** button. Completed connections are saved if you cancel. Use **Refresh catalog**
+to update the stored buckets, scopes, collections, and field names and types inferred from up to 500
+documents per collection. If SQL++ reports a missing index, field discovery tries KV sampling
+on Couchbase Server 7.6 or later. When neither method is available, the catalog checks the item
+count and marks empty collections. Other affected collections keep their searchable paths and
+any previously cached fields, with a sampling status in the tree. Browse the saved connections, buckets, scopes, collections, and
+fields as a tree. Offline search expands matching paths so their parent nodes stay visible. Select
+a result and choose **Open in Schema explorer** or press Enter to connect automatically and navigate
+to its bucket, scope, or collection. Check **Catalog issues** for sources that could not be refreshed.
+
+**Transfer a project.** Choose **Transfer… → Export project…** and set a password for the
+`.cbiproject` file. The encrypted archive contains the project's saved connection profiles and
+passwords, saved queries and local export files, including Deep load checkpoints. To restore it,
+choose **Transfer… → Import project…** and enter the same password. The import creates a separate
+project and adds a numeric suffix if that name is already in use. Cluster contents and files saved
+outside the project folder are outside the archive.
 
 **Connecting.** The connection form is open on launch and folds itself away on a successful
 connect — after that it is a screenful of details nobody reads again that session. The
@@ -183,11 +222,10 @@ connect time and says so in the diagnostics pane instead.
 Either source above is only a *first-run seed*. On startup the app migrates it into a saved
 connection profile, after which:
 
-- **Passwords** go to the Windows Credential Manager as generic credentials under the target prefix
-  `CouchbaseInsight:` — encrypted per-user by the OS, and auditable via Control Panel → Credential
-  Manager.
-- **Non-secret metadata** (profile name, connection string, username, external-resolution flag) goes
-  to `%APPDATA%\CouchbaseInsight\connections.json`.
+- **Passwords** go to Windows Credential Manager under `CouchbaseInsight:` for Default or
+  `CouchbaseInsightProject:<project-id>:` for other projects.
+- **Connection metadata** goes to `connections.json` in the workspace folder. Default uses
+  `%APPDATA%\CouchbaseInsight`, and each new project uses its own folder under `projects` there.
 
 Neither location is inside the repository. Deleting a profile in the app also removes its vault
 entry.

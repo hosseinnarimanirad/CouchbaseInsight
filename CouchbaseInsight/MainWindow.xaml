@@ -120,6 +120,7 @@
                         </Ellipse>
                         <TextBlock Style="{StaticResource Pill.Text}" Margin="7,0,0,0"
                                    Text="{Binding ConnectionSummary}"
+                                   ToolTip="{Binding ConnectionSummary}" MaxWidth="140" TextTrimming="CharacterEllipsis"
                                    Visibility="{Binding IsConnected, Converter={StaticResource BoolVis}}" />
                         <TextBlock Style="{StaticResource Pill.Text}" Margin="7,0,0,0"
                                    Text="Not connected"
@@ -131,6 +132,35 @@
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <ComboBox x:Name="ProjectPicker" Width="132" Margin="0,0,6,0"
+                                  DisplayMemberPath="Name" AutomationProperties.Name="Active project"
+                                  ToolTip="Switch project" />
+                        <Button Content="New project…" Style="{StaticResource Button.Small}" Margin="0,0,4,0"
+                                Click="NewProject_OnClick" />
+                        <Button Style="{StaticResource Button.Small.Icon}" Content="&#xE70F;"
+                                ToolTip="Rename project" AutomationProperties.Name="Rename project"
+                                Click="RenameProject_OnClick" />
+                        <Button Content="Transfer…" Style="{StaticResource Button.Small}" Margin="4,0,0,0"
+                                AutomationProperties.Name="Transfer project" Click="TransferProject_OnClick">
+                            <Button.ContextMenu>
+                                <ContextMenu Placement="Bottom" Background="{DynamicResource Brush.Window}"
+                                             Foreground="{DynamicResource Brush.Text}">
+                                    <MenuItem Header="Export project…" Click="ExportProject_OnClick" />
+                                    <MenuItem Header="Import project…" Click="ImportProject_OnClick" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </StackPanel>
                     <Button Style="{StaticResource Button.Small}" Margin="0,0,8,0"
                             Command="{Binding ToggleConnectionPanelCommand}"
                             ToolTip="Show or hide the connection form">
@@ -283,7 +313,7 @@
             </Border>
 
             <!-- Tabs -->
-            <TabControl SelectedIndex="{Binding SelectedTabIndex}">
+            <TabControl SelectedIndex="{Binding SelectedTabIndex}" SelectionChanged="WorkspaceTabs_OnSelectionChanged">
 
                 <!-- ========================= Query ========================= -->
                 <TabItem Header="Query">
@@ -1215,6 +1245,169 @@
                     </DockPanel>
                 </TabItem>
 
+                <TabItem Header="Documents">
+                    <v:DocumentsView Fields="{Binding DocumentFields}" HasBodyColumn="{Binding HasNonObjectDocuments}" />
+                </TabItem>
+                <TabItem x:Name="ProjectCatalogTab" Header="Project catalog">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}"
+                                Padding="10,8" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Open in Schema explorer"
+                                            Style="{StaticResource Button.Secondary}" Margin="6,0,0,0"
+                                            Command="{Binding OpenCatalogResultCommand}" />
+                                    <Button DockPanel.Dock="Right" Content="Find by ID" Margin="6,0,0,0"
+                                            Click="FindById_OnClick" />
+                                    <Button DockPanel.Dock="Right" Content="Refresh catalog"
+                                            Style="{StaticResource Button.Primary}" Margin="10,0,0,0"
+                                            Command="{Binding RefreshCatalogCommand}" />
+                                    <TextBlock DockPanel.Dock="Left" Text="Search" Margin="0,0,8,0"
+                                               VerticalAlignment="Center" />
+                                    <TextBox AutomationProperties.Name="Search project catalog"
+                                             ToolTip="Search connection, bucket, scope, collection or field names"
+                                             Text="{Binding CatalogSearch, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding CatalogSummary}" Style="{StaticResource Text.Caption}"
+                                           Margin="0,8,0,0" />
+                                <Expander Margin="0,8,0,0">
+                                    <Expander.Header>
+                                        <TextBlock Text="Catalog issues" Style="{StaticResource Text.Secondary}" />
+                                    </Expander.Header>
+                                    <Expander.Style>
+                                        <Style TargetType="Expander">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CatalogIssues}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Expander.Style>
+                                    <TextBox Text="{Binding CatalogIssues, Mode=OneWay}" IsReadOnly="True"
+                                             TextWrapping="Wrap" MaxHeight="120"
+                                             VerticalScrollBarVisibility="Auto" />
+                                </Expander>
+                            </StackPanel>
+                        </Border>
+                        <Grid Visibility="{Binding HasProjectCatalog, Converter={StaticResource BoolVis}}">
+                            <TreeView ItemsSource="{Binding CatalogResults}"
+                                      SelectedItemChanged="CatalogTree_OnSelectedItemChanged"
+                                      AutomationProperties.Name="Catalog results"
+                                      Background="{DynamicResource Brush.Surface}"
+                                      BorderBrush="{DynamicResource Brush.Border}"
+                                      Padding="8" VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling">
+                                <TreeView.Resources>
+                                    <Style TargetType="TreeViewItem">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                        <Setter Property="Padding" Value="5,4" />
+                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                    </Style>
+                                </TreeView.Resources>
+                                <TreeView.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding OpenCatalogResultCommand}" />
+                                </TreeView.InputBindings>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                        <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Kind}" Style="{StaticResource Text.Caption}"
+                                                       Margin="10,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Types}" Style="{StaticResource Text.Caption}"
+                                                       Margin="8,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding SchemaStatus}" Style="{StaticResource Text.Secondary}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                            <TextBlock Text="No matching catalog entries." HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CatalogResults.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+                <TabItem x:Name="FindByIdTab" Header="Find by ID">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="10,8" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Open document" Margin="6,0,0,0"
+                                            Command="{Binding OpenProjectDocumentCommand}" />
+                                    <Button DockPanel.Dock="Right" Content="Search all collections" Margin="10,0,0,0"
+                                            Style="{StaticResource Button.Primary}" Command="{Binding SearchProjectDocumentsCommand}" />
+                                    <TextBlock Text="Document ID" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBox x:Name="ProjectDocumentKeyBox" AutomationProperties.Name="Exact document ID"
+                                             Text="{Binding ProjectDocumentKey, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Enter" Command="{Binding SearchProjectDocumentsCommand}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <CheckBox Style="{StaticResource Switch}" Content="List collections live"
+                                              IsChecked="{Binding DiscoverCollectionsLive}" />
+                                    <TextBlock Text="By default, search uses Project catalog paths. Enable to include newly added collections."
+                                               Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding ProjectSearchSummary}" Style="{StaticResource Text.Secondary}" />
+                                <TextBox Text="{Binding ProjectSearchIssues, Mode=OneWay}" IsReadOnly="True"
+                                         TextWrapping="Wrap" MaxHeight="110" VerticalScrollBarVisibility="Auto">
+                                    <TextBox.Style>
+                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ProjectSearchIssues}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                            </StackPanel>
+                        </Border>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="2*" MinHeight="70" />
+                                <RowDefinition Height="6" />
+                                <RowDefinition Height="3*" MinHeight="90" />
+                            </Grid.RowDefinitions>
+                        <DataGrid ItemsSource="{Binding ProjectDocumentMatches}" SelectedItem="{Binding SelectedProjectDocument}"
+                                  IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single"
+                                  AutomationProperties.Name="Document matches">
+                            <DataGrid.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding OpenProjectDocumentCommand}" />
+                            </DataGrid.InputBindings>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Connection" Binding="{Binding Connection}" Width="*" />
+                                <DataGridTextColumn Header="Bucket" Binding="{Binding Collection.Bucket}" Width="*" />
+                                <DataGridTextColumn Header="Scope" Binding="{Binding Collection.Scope}" Width="*" />
+                                <DataGridTextColumn Header="Collection" Binding="{Binding Collection.Name}" Width="*" />
+                                <DataGridTextColumn Header="Document ID" Binding="{Binding Key}" Width="2*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                            <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                            <Border Grid.Row="2" Style="{StaticResource Card.Flush}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="Document JSON" Style="{StaticResource Text.Heading}"
+                                               Margin="10,6" />
+                                    <ae:TextEditor Style="{StaticResource Editor}" IsReadOnly="True" ShowLineNumbers="True"
+                                                   AutomationProperties.Name="Document preview" v:Editors.Syntax="Json"
+                                                   v:Editors.Text="{Binding ProjectDocumentPreview, Mode=OneWay}" />
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
             </TabControl>
         </DockPanel>
 
@@ -1243,7 +1436,7 @@
                             Style="{StaticResource Button.Secondary}"
                             Command="{Binding CancelActivityCommand}"
                             Visibility="{Binding IsActivityCancellable, Converter={StaticResource BoolVis}}"
-                            ToolTip="Stop it. A batched read keeps and shows what it counted so far." />
+                            ToolTip="Cancel the current operation." />
                     <TextBlock Text="This step cannot be cancelled; it finishes on its own."
                                Style="{StaticResource Text.Caption}" Margin="0,14,0,0"
                                Visibility="{Binding IsActivityCancellable, Converter={StaticResource NotBoolVis}}" />

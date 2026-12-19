@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using CouchbaseInsight.Services;
 using CouchbaseInsight.Themes;
 using CouchbaseInsight.ViewModels;
 
@@ -13,17 +14,28 @@ public partial class MainWindow : Window
 {
     // Guards against the two-way password sync below echoing back on itself.
     private bool _syncingPassword;
+    private readonly HashSet<Guid> _catalogPromptedProjects = new();
 
     // True when DWM draws the window edge itself (Windows 11); false means WPF draws it.
     private bool _nativeEdge;
 
-    public MainWindow()
+    internal MainWindow(ProjectStore projects, Func<WorkspaceProject, MainViewModel> createWorkspace)
     {
+        _projects = projects;
+        _createWorkspace = createWorkspace;
         InitializeComponent();
+        DataContextChanged += OnViewModelChanged;
+        DataContext = _createWorkspace(_projects.ActiveProject);
+        RefreshProjectPicker();
+        ProjectPicker.SelectionChanged += ProjectPicker_OnSelectionChanged;
         Loaded += OnLoaded;
         StateChanged += (_, _) => UpdateChrome();
         ThemeManager.ThemeChanged += OnThemeChanged;
-        Closed += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
+        Closed += (_, _) =>
+        {
+            ThemeManager.ThemeChanged -= OnThemeChanged;
+            if (DataContext is MainViewModel vm) vm.PropertyChanged -= OnViewModelPropertyChanged;
+        };
     }
 
     private void OnThemeChanged(AppTheme _) => UpdateEdgeColour();
@@ -31,7 +43,7 @@ public partial class MainWindow : Window
     // An open query with unsaved edits asks before the window goes, like switching to another one does.
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (DataContext is MainViewModel vm && !vm.ConfirmClose())
+        if (_changingProject || (DataContext is MainViewModel vm && !vm.ConfirmClose()))
             e.Cancel = true;
         base.OnClosing(e);
     }
@@ -50,12 +62,18 @@ public partial class MainWindow : Window
         UpdateChrome();
         UpdateThemeButton();
 
-        if (DataContext is not MainViewModel vm) return;
+        if (_projects.LoadWarning is { } warning)
+            ShowProjectError(warning);
+    }
 
-        // Sync the initial password (from the loaded profile) into the PasswordBox, which
-        // can't be data-bound, and keep it in sync when the profile is switched.
-        SetPasswordBox(vm.Password);
-        vm.PropertyChanged += OnViewModelPropertyChanged;
+    private void OnViewModelChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is MainViewModel previous) previous.PropertyChanged -= OnViewModelPropertyChanged;
+        if (e.NewValue is MainViewModel current)
+        {
+            SetPasswordBox(current.Password);
+            current.PropertyChanged += OnViewModelPropertyChanged;
+        }
     }
 
     // VM -> PasswordBox: fired when switching saved connections sets Password programmatically.
@@ -63,6 +81,43 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(MainViewModel.Password) && DataContext is MainViewModel vm)
             SetPasswordBox(vm.Password);
+        else if (e.PropertyName == nameof(MainViewModel.IsBusy) && ProjectCatalogTab.IsSelected)
+            Dispatcher.InvokeAsync(OfferProjectCatalogAsync);
+    }
+
+    private async void WorkspaceTabs_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender) && ProjectCatalogTab?.IsSelected == true)
+            await OfferProjectCatalogAsync();
+    }
+
+    private void FindById_OnClick(object sender, RoutedEventArgs e)
+    {
+        FindByIdTab.IsSelected = true;
+        Dispatcher.InvokeAsync(() => ProjectDocumentKeyBox.Focus());
+    }
+
+    private void CatalogTree_OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (DataContext is MainViewModel vm)
+            vm.SelectedCatalogResult = e.NewValue as CatalogResult;
+    }
+
+    private async Task OfferProjectCatalogAsync()
+    {
+        if (!IsLoaded || !ProjectCatalogTab.IsSelected ||
+            DataContext is not MainViewModel { IsBusy: false, HasProjectCatalog: false } vm ||
+            !vm.RefreshCatalogCommand.CanExecute(null))
+            return;
+
+        var project = _projects.ActiveProject;
+        if (!_catalogPromptedProjects.Add(project.Id)) return;
+
+        var answer = MessageBox.Show(this,
+            $"Connect to all {vm.SavedConnections.Count} saved connections in '{project.Name}' and load their schemas?",
+            "Build project catalog", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes)
+            await vm.RefreshCatalogCommand.ExecuteAsync(null);
     }
 
     // PasswordBox -> VM: push user-typed password into the ViewModel.

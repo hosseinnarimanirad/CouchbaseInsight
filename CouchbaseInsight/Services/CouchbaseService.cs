@@ -1,11 +1,22 @@
 using System.Text.Json;
 using Couchbase;
+using Couchbase.Core.Exceptions;
+using Couchbase.Core.Exceptions.KeyValue;
+using Couchbase.Core.Exceptions.Query;
 using Couchbase.Core.IO.Serializers;
+using Couchbase.Core.IO.Transcoders;
 using Couchbase.Diagnostics;
+using Couchbase.KeyValue;
+using Couchbase.KeyValue.RangeScan;
+using Couchbase.Management.Buckets;
+using Couchbase.Management.Collections;
 using Couchbase.Query;
 using CouchbaseInsight.Models;
 
 namespace CouchbaseInsight.Services;
+
+internal sealed class SchemaSamplingUnavailableException(Exception inner) : InvalidOperationException(
+    "Field sampling requires a usable SQL++ index or KV sampling support on this cluster.", inner);
 
 public class CouchbaseService : ICouchbaseService
 {
@@ -15,9 +26,10 @@ public class CouchbaseService : ICouchbaseService
 
     public bool IsConnected => _cluster is not null;
 
-    public async Task<string> ConnectAsync(ConnectionSettings settings)
+    public async Task<string> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken = default)
     {
         await DisconnectAsync();
+        cancellationToken.ThrowIfCancellationRequested();
 
         var info = ConnectionStringInspector.Inspect(settings.ConnectionString);
 
@@ -42,7 +54,7 @@ public class CouchbaseService : ICouchbaseService
         {
             cluster = await Cluster.ConnectAsync(settings.ConnectionString, options);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new ClusterConnectException(
                 "Bootstrap failed — no seed host could be reached.",
@@ -52,6 +64,7 @@ public class CouchbaseService : ICouchbaseService
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Gate on the two services whose absence makes a session useless, not on the default
             // set, which demands every service on every node: a node hosting one this tool never
             // touches would otherwise fail an entirely usable connection. (The "Service mgmt is
@@ -60,10 +73,16 @@ public class CouchbaseService : ICouchbaseService
             // nodes at all, which the empty-map check after this block now reports directly.)
             await cluster.WaitUntilReadyAsync(
                 ReadyTimeout,
-                new WaitUntilReadyOptions().ServiceTypes(ServiceType.KeyValue, ServiceType.Query));
+                new WaitUntilReadyOptions().ServiceTypes(ServiceType.KeyValue, ServiceType.Query)
+                    .CancellationToken(cancellationToken));
         }
         catch (Exception ex)
         {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                await cluster.DisposeAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
             // Bootstrap succeeded, so the cluster object already holds the addresses that came back
             // in the config map. Capture them before disposing — comparing those against the seeds
             // is what makes an otherwise blank timeout diagnosable.
@@ -82,9 +101,10 @@ public class CouchbaseService : ICouchbaseService
         // the seed list is still in hand, instead of letting it surface later as an unrelated-
         // looking "Service mgmt is either not configured or cannot be reached" from the first call.
         var resolved = await ConnectionDiagnostics.ResolvedNodesAsync(cluster);
-        if (resolved.Count == 0)
+        if (resolved.Count == 0 || cancellationToken.IsCancellationRequested)
         {
             await cluster.DisposeAsync();
+            cancellationToken.ThrowIfCancellationRequested();
             throw new ClusterConnectException(
                 "Bootstrapped, but the cluster map produced no usable nodes — the addresses the " +
                 "cluster advertises are not reachable from this machine. Check 'External network'.",
@@ -104,18 +124,19 @@ public class CouchbaseService : ICouchbaseService
         }
     }
 
-    public async Task<IReadOnlyList<string>> GetBucketsAsync()
+    public async Task<IReadOnlyList<string>> GetBucketsAsync(CancellationToken cancellationToken = default)
     {
         var cluster = EnsureConnected();
-        var buckets = await cluster.Buckets.GetAllBucketsAsync();
+        var buckets = await cluster.Buckets.GetAllBucketsAsync(new GetAllBucketsOptions().CancellationToken(cancellationToken));
         return buckets.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public async Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket)
+    public async Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket, CancellationToken cancellationToken = default)
     {
         var cluster = EnsureConnected();
         var bucketObj = await cluster.BucketAsync(bucket);
-        var scopes = await bucketObj.Collections.GetAllScopesAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+        var scopes = await bucketObj.Collections.GetAllScopesAsync(new GetAllScopesOptions().CancellationToken(cancellationToken));
 
         return scopes
             .Select(s => new ScopeInfo
@@ -128,6 +149,68 @@ public class CouchbaseService : ICouchbaseService
             })
             .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(
+        DocumentCollection collection, string? afterKey, int limit)
+    {
+        var target = Keyspace(collection.Bucket, collection.Scope, collection.Name);
+        var statement =
+            $"SELECT META(d).id AS k, META(d).cas AS cas, d AS doc FROM {target} AS d " +
+            (afterKey is null ? "" : "WHERE META(d).id > $after ") +
+            "ORDER BY META(d).id LIMIT $limit";
+        var options = new QueryOptions().Readonly(true)
+            .ScanConsistency(QueryScanConsistency.RequestPlus).Parameter("limit", limit);
+        if (afterKey is not null) options.Parameter("after", afterKey);
+
+        var result = await EnsureConnected().QueryAsync<JsonElement>(statement, options);
+        var documents = new List<DocumentRow>();
+        await foreach (var row in result)
+            documents.Add(ReadDocumentRow(row));
+        return documents;
+    }
+
+    public async Task<bool> DocumentExistsAsync(DocumentCollection collection, string key, CancellationToken cancellationToken)
+    {
+        var target = await GetCollectionAsync(collection);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = await target.ExistsAsync(key, options => options.CancellationToken(cancellationToken));
+        return result.Exists;
+    }
+
+    public async Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key,
+        CancellationToken cancellationToken = default)
+    {
+        var target = await GetCollectionAsync(collection);
+        try
+        {
+            using var result = await target.GetAsync(key, options => options.CancellationToken(cancellationToken));
+            return new DocumentRow(key, result.ContentAs<JsonElement>(), 0, result.Cas);
+        }
+        catch (DocumentNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    public async Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document)
+    {
+        var target = await GetCollectionAsync(collection);
+        var result = await target.InsertAsync(key, document);
+        return new DocumentRow(key, document, 0, result.Cas);
+    }
+
+    public async Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas)
+    {
+        if (cas == 0) throw new ArgumentOutOfRangeException(nameof(cas));
+        var target = await GetCollectionAsync(collection);
+        await target.RemoveAsync(key, options => options.Cas(cas));
+    }
+
+    private async Task<ICouchbaseCollection> GetCollectionAsync(DocumentCollection collection)
+    {
+        var bucket = await EnsureConnected().BucketAsync(collection.Bucket);
+        return bucket.Scope(collection.Scope).Collection(collection.Name);
     }
 
     public async Task<long> CountDocumentsAsync(
@@ -170,16 +253,23 @@ public class CouchbaseService : ICouchbaseService
         var result = await cluster.QueryAsync<JsonElement>(statement, ForBatchWork(options));
         await foreach (var row in result.WithCancellation(cancellationToken))
         {
-            if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("k", out var key)) continue;
-            // A binary (non-JSON) document has a key but no doc: hand it on as Undefined.
-            var doc = row.TryGetProperty("doc", out var d) ? d : default;
-            var exp = row.TryGetProperty("exp", out var e) && e.ValueKind == JsonValueKind.Number &&
-                      e.TryGetInt64(out var expValue) ? expValue : 0;
-            // A CAS is a 64-bit unsigned integer: read it as one, not through a double.
-            var cas = row.TryGetProperty("cas", out var c) && c.ValueKind == JsonValueKind.Number &&
-                      c.TryGetUInt64(out var casValue) ? casValue : 0UL;
-            yield return new DocumentRow(key.GetString() ?? "", doc, exp, cas);
+            if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("k", out _)) continue;
+            yield return ReadDocumentRow(row);
         }
+    }
+
+    private static DocumentRow ReadDocumentRow(JsonElement row)
+    {
+        // SQL++ omits the body for binary documents.
+        var body = row.TryGetProperty("doc", out var doc) ? doc : default;
+        var expiry = row.TryGetProperty("exp", out var exp) && exp.ValueKind == JsonValueKind.Number &&
+            exp.TryGetInt64(out var seconds) ? seconds : 0;
+        var cas = row.TryGetProperty("cas", out var version) ? version : default;
+        ulong versionNumber = 0;
+        if (cas.ValueKind == JsonValueKind.Number && !cas.TryGetUInt64(out versionNumber) &&
+            cas.TryGetInt64(out var signedVersion))
+            versionNumber = unchecked((ulong)signedVersion);
+        return new DocumentRow(row.GetProperty("k").GetString() ?? "", body, expiry, versionNumber);
     }
 
     private const int FetchBatch = 256;
@@ -391,18 +481,67 @@ public class CouchbaseService : ICouchbaseService
     private static readonly TimeSpan PageTimeout = TimeSpan.FromHours(3);
 
     public async Task<IReadOnlyList<FieldInfo>> GetCollectionFieldsAsync(
-        string bucket, string scope, string collection, int limit = 500)
+        string bucket, string scope, string collection, int limit = 500, CancellationToken cancellationToken = default)
     {
         var cluster = EnsureConnected();
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        if (limit == 0) return [];
+
         var keyspace = Keyspace(bucket, scope, collection);
         var statement = $"SELECT c.* FROM {keyspace} AS c LIMIT {limit}";
-        var result = await cluster.QueryAsync<JsonElement>(statement);
+        try
+        {
+            var result = await cluster.QueryAsync<JsonElement>(statement,
+                new QueryOptions().Readonly(true).CancellationToken(cancellationToken));
 
+            var analyzer = new SchemaAnalyzer();
+            await foreach (var row in result.WithCancellation(cancellationToken))
+                analyzer.Add(row);
+
+            return analyzer.Build(collection).Fields;
+        }
+        catch (CouchbaseException ex) when (IsMissingSchemaIndex(ex))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return await SampleCollectionFieldsAsync(new DocumentCollection(bucket, scope, collection),
+                limit, cancellationToken);
+        }
+    }
+
+    internal static bool IsMissingSchemaIndex(CouchbaseException ex) =>
+        (ex.Context as QueryErrorContext)?.Errors?.Any(error => error.Code == 4000 &&
+            error.Message?.Contains("No index available on keyspace", StringComparison.OrdinalIgnoreCase) == true) == true ||
+        ex.Message.StartsWith("No index available on keyspace", StringComparison.OrdinalIgnoreCase);
+
+    private async Task<IReadOnlyList<FieldInfo>> SampleCollectionFieldsAsync(
+        DocumentCollection collection, int limit, CancellationToken cancellationToken)
+    {
+        var target = await GetCollectionAsync(collection);
+        cancellationToken.ThrowIfCancellationRequested();
+        var options = new ScanOptions().Token(cancellationToken)
+            .Transcoder(new JsonTranscoder(SystemTextJsonSerializer.Create()));
         var analyzer = new SchemaAnalyzer();
-        await foreach (var row in result)
-            analyzer.Add(row);
+        try
+        {
+            var sample = target.ScanAsync(new SamplingScan((ulong)limit), options);
+            await foreach (var row in sample.WithCancellation(cancellationToken))
+            {
+                try
+                {
+                    analyzer.Add(row.ContentAs<JsonElement>());
+                }
+                catch (JsonException)
+                {
+                    // A KV sample can include binary documents, which have no JSON fields.
+                }
+            }
+        }
+        catch (FeatureNotAvailableException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new SchemaSamplingUnavailableException(ex);
+        }
 
-        return analyzer.Build(collection).Fields;
+        return analyzer.Build(collection.Name).Fields;
     }
 
     public async Task<QueryOutcome> RunQueryAsync(
