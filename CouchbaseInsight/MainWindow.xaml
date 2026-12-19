@@ -1268,7 +1268,10 @@
                                 </DockPanel>
                                 <TextBlock Text="{Binding CatalogSummary}" Style="{StaticResource Text.Caption}"
                                            Margin="0,8,0,0" />
-                                <Expander Header="Catalog issues" Margin="0,8,0,0">
+                                <Expander Margin="0,8,0,0">
+                                    <Expander.Header>
+                                        <TextBlock Text="Catalog issues" Style="{StaticResource Text.Secondary}" />
+                                    </Expander.Header>
                                     <Expander.Style>
                                         <Style TargetType="Expander">
                                             <Style.Triggers>

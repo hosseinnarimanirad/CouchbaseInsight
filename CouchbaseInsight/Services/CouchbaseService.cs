@@ -1,9 +1,13 @@
 using System.Text.Json;
 using Couchbase;
+using Couchbase.Core.Exceptions;
 using Couchbase.Core.Exceptions.KeyValue;
+using Couchbase.Core.Exceptions.Query;
 using Couchbase.Core.IO.Serializers;
+using Couchbase.Core.IO.Transcoders;
 using Couchbase.Diagnostics;
 using Couchbase.KeyValue;
+using Couchbase.KeyValue.RangeScan;
 using Couchbase.Management.Buckets;
 using Couchbase.Management.Collections;
 using Couchbase.Query;
@@ -468,16 +472,66 @@ public class CouchbaseService : ICouchbaseService
         string bucket, string scope, string collection, int limit = 500, CancellationToken cancellationToken = default)
     {
         var cluster = EnsureConnected();
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        if (limit == 0) return [];
+
         var keyspace = Keyspace(bucket, scope, collection);
         var statement = $"SELECT c.* FROM {keyspace} AS c LIMIT {limit}";
-        var result = await cluster.QueryAsync<JsonElement>(statement,
-            new QueryOptions().Readonly(true).CancellationToken(cancellationToken));
+        try
+        {
+            var result = await cluster.QueryAsync<JsonElement>(statement,
+                new QueryOptions().Readonly(true).CancellationToken(cancellationToken));
 
+            var analyzer = new SchemaAnalyzer();
+            await foreach (var row in result.WithCancellation(cancellationToken))
+                analyzer.Add(row);
+
+            return analyzer.Build(collection).Fields;
+        }
+        catch (CouchbaseException ex) when (IsMissingSchemaIndex(ex))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return await SampleCollectionFieldsAsync(new DocumentCollection(bucket, scope, collection),
+                limit, cancellationToken);
+        }
+    }
+
+    private static bool IsMissingSchemaIndex(CouchbaseException ex) =>
+        (ex.Context as QueryErrorContext)?.Errors?.Any(error => error.Code == 4000 &&
+            error.Message?.Contains("No index available on keyspace", StringComparison.OrdinalIgnoreCase) == true) == true ||
+        ex.Message.StartsWith("No index available on keyspace", StringComparison.OrdinalIgnoreCase);
+
+    private async Task<IReadOnlyList<FieldInfo>> SampleCollectionFieldsAsync(
+        DocumentCollection collection, int limit, CancellationToken cancellationToken)
+    {
+        var target = await GetCollectionAsync(collection);
+        cancellationToken.ThrowIfCancellationRequested();
+        var options = new ScanOptions().Token(cancellationToken)
+            .Transcoder(new JsonTranscoder(SystemTextJsonSerializer.Create()));
         var analyzer = new SchemaAnalyzer();
-        await foreach (var row in result.WithCancellation(cancellationToken))
-            analyzer.Add(row);
+        try
+        {
+            var sample = target.ScanAsync(new SamplingScan((ulong)limit), options);
+            await foreach (var row in sample.WithCancellation(cancellationToken))
+            {
+                try
+                {
+                    analyzer.Add(row.ContentAs<JsonElement>());
+                }
+                catch (JsonException)
+                {
+                    // A KV sample can include binary documents, which have no JSON fields.
+                }
+            }
+        }
+        catch (FeatureNotAvailableException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new InvalidOperationException(
+                "Schema unavailable. This collection has no usable SQL++ index and the cluster does not support KV sampling.",
+                ex);
+        }
 
-        return analyzer.Build(collection).Fields;
+        return analyzer.Build(collection.Name).Fields;
     }
 
     public async Task<QueryOutcome> RunQueryAsync(

@@ -62,10 +62,13 @@ public partial class MainViewModel
             CatalogEntries(profile.Name, _catalog.GetValueOrDefault(profile.Name))).ToArray();
         var indexed = SavedConnections.Select(profile => _catalog.GetValueOrDefault(profile.Name))
             .OfType<CatalogConnection>().ToArray();
+        var collections = indexed.SelectMany(connection => connection.Buckets)
+            .SelectMany(bucket => bucket.Scopes).SelectMany(scope => scope.Collections).ToArray();
         HasProjectCatalog = indexed.Length > 0;
         CatalogSummary = SavedConnections.Count == 0 ? "Save a connection to build this project's catalog." :
             indexed.Length == 0 ? "Refresh catalog to index this project's saved connections." :
-            $"{indexed.Length} of {SavedConnections.Count} connections indexed · " +
+            $"{indexed.Length} of {SavedConnections.Count} connections discovered · " +
+            $"{collections.Count(collection => collection.Fields is not null)} of {collections.Length} collections with saved schema · " +
             $"Last refresh {indexed.Max(connection => connection.RefreshedAt).ToLocalTime():g}";
         FilterCatalog();
         RefreshCatalogCommand.NotifyCanExecuteChanged();
