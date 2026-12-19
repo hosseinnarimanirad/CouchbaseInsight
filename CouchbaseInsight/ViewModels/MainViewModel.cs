@@ -1936,7 +1936,8 @@ public partial class MainViewModel : ObservableObject
     /// never looks like nothing is happening; <paramref name="cancellable"/> adds a Cancel button
     /// that cancels the token handed to <paramref name="action"/>.
     /// </summary>
-    private async Task RunGuarded(string busyMessage, Func<CancellationToken, Task> action, bool cancellable)
+    private async Task RunGuarded(
+        string busyMessage, Func<CancellationToken, Task> action, bool cancellable, bool showImmediately = false)
     {
         if (IsBusy) return;
         IsBusy = true;
@@ -1951,11 +1952,16 @@ public partial class MainViewModel : ObservableObject
         _activityTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _activityTimer.Tick += (_, _) =>
         {
-            if (clock.Elapsed < ShowActivityAfter) return;
+            if (!showImmediately && clock.Elapsed < ShowActivityAfter) return;
             IsActivityVisible = true;
             RenderActivity();
         };
         _activityTimer.Start();
+        if (showImmediately)
+        {
+            RenderActivity();
+            IsActivityVisible = true;
+        }
 
         try
         {

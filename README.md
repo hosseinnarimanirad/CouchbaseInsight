@@ -23,9 +23,11 @@ and disconnects the active cluster. The app reopens the last selected project on
 Existing profiles and queries are available under **Default**. To rename the current project,
 select the pencil button beside **New project…**. Renaming keeps the project open with its existing data.
 
-**Project catalog.** Select **Refresh catalog** in the **Project catalog** tab to visit each saved
-connection in the active project and store its buckets, scopes, collections, and field names and types
-inferred from up to 500 documents per collection. Browse or search the saved catalog offline. Select
+**Project catalog.** On the first visit to an unbuilt catalog, the tab offers to connect to the
+project's saved connections. The progress card shows the completed connections, current bucket and
+collection, and a **Cancel** button. Completed connections are saved if you cancel. Use **Refresh catalog**
+to update the stored buckets, scopes, collections, and field names and types inferred from up to 500
+documents per collection. Browse or search the saved catalog offline. Select
 a result and choose **Open in Schema explorer** or press Enter to connect automatically and navigate
 to its bucket, scope, or collection. Check **Catalog issues** for sources that could not be refreshed.
 

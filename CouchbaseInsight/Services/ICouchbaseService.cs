@@ -17,12 +17,12 @@ public interface ICouchbaseService : IAsyncDisposable
     /// cluster map. On failure throws <see cref="ClusterConnectException"/> carrying the same
     /// report plus the unwrapped exception chain.
     /// </summary>
-    Task<string> ConnectAsync(ConnectionSettings settings);
+    Task<string> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken = default);
 
     Task DisconnectAsync();
 
-    Task<IReadOnlyList<string>> GetBucketsAsync();
-    Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket);
+    Task<IReadOnlyList<string>> GetBucketsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(DocumentCollection collection, string? afterKey, int limit);
     Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key);

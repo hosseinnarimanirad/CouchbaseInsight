@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
     // Guards against the two-way password sync below echoing back on itself.
     private bool _syncingPassword;
+    private readonly HashSet<Guid> _catalogPromptedProjects = new();
 
     // True when DWM draws the window edge itself (Windows 11); false means WPF draws it.
     private bool _nativeEdge;
@@ -80,6 +81,31 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(MainViewModel.Password) && DataContext is MainViewModel vm)
             SetPasswordBox(vm.Password);
+        else if (e.PropertyName == nameof(MainViewModel.IsBusy) && ProjectCatalogTab.IsSelected)
+            Dispatcher.InvokeAsync(OfferProjectCatalogAsync);
+    }
+
+    private async void WorkspaceTabs_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender) && ProjectCatalogTab?.IsSelected == true)
+            await OfferProjectCatalogAsync();
+    }
+
+    private async Task OfferProjectCatalogAsync()
+    {
+        if (!IsLoaded || !ProjectCatalogTab.IsSelected ||
+            DataContext is not MainViewModel { IsBusy: false, HasProjectCatalog: false } vm ||
+            !vm.RefreshCatalogCommand.CanExecute(null))
+            return;
+
+        var project = _projects.ActiveProject;
+        if (!_catalogPromptedProjects.Add(project.Id)) return;
+
+        var answer = MessageBox.Show(this,
+            $"Connect to all {vm.SavedConnections.Count} saved connections in '{project.Name}' and load their schemas?",
+            "Build project catalog", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes)
+            await vm.RefreshCatalogCommand.ExecuteAsync(null);
     }
 
     // PasswordBox -> VM: push user-typed password into the ViewModel.

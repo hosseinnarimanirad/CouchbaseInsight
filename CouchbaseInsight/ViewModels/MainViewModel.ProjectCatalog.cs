@@ -33,6 +33,7 @@ public partial class MainViewModel
     [ObservableProperty] private string _catalogSummary = "";
     [ObservableProperty] private string _catalogIssues = "";
     [ObservableProperty] private IReadOnlyList<CatalogResult> _catalogResults = [];
+    [ObservableProperty] private bool _hasProjectCatalog;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenCatalogResultCommand))]
@@ -61,6 +62,7 @@ public partial class MainViewModel
             CatalogEntries(profile.Name, _catalog.GetValueOrDefault(profile.Name))).ToArray();
         var indexed = SavedConnections.Select(profile => _catalog.GetValueOrDefault(profile.Name))
             .OfType<CatalogConnection>().ToArray();
+        HasProjectCatalog = indexed.Length > 0;
         CatalogSummary = SavedConnections.Count == 0 ? "Save a connection to build this project's catalog." :
             indexed.Length == 0 ? "Refresh catalog to index this project's saved connections." :
             $"{indexed.Length} of {SavedConnections.Count} connections indexed · " +
@@ -96,7 +98,7 @@ public partial class MainViewModel
     private void FilterCatalog()
     {
         var search = CatalogSearch.Trim();
-        CatalogResults = search.Length == 0
+        CatalogResults = !HasProjectCatalog ? [] : search.Length == 0
             ? _catalogEntries.Where(result => result.Field is null).ToArray()
             : _catalogEntries.Where(result => (search.Contains('/') ? result.Path : result.Name)
                 .Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -105,33 +107,50 @@ public partial class MainViewModel
     private bool CanRefreshCatalog() => !IsBusy && SavedConnections.Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanRefreshCatalog))]
-    private Task RefreshCatalogAsync() => RunGuarded("Refreshing project catalog…", async ct =>
+    private Task RefreshCatalogAsync() => RefreshCatalogAsync(static () => new CouchbaseService());
+
+    internal Task RefreshCatalogAsync(Func<ICouchbaseService> createService) =>
+        RunGuarded("Refreshing project catalog…", async ct =>
     {
         var failures = new List<string>();
+        var profiles = SavedConnections.ToArray();
+        var processed = 0;
         var updated = 0;
+        ActivityPercent = 0;
         CatalogIssues = "";
+
+        void ShowProgress(string detail) => SetActivity(
+            $"{processed:N0} of {profiles.Length:N0} connections processed · {updated:N0} loaded" +
+            $"{Environment.NewLine}{detail}");
+
         try
         {
-            await using var service = new CouchbaseService();
-            foreach (var profile in SavedConnections)
+            foreach (var profile in profiles)
             {
                 ct.ThrowIfCancellationRequested();
-                SetActivity($"Connecting to {profile.Name}");
+                ShowProgress($"Connecting to {profile.Name}");
                 try
                 {
-                    _catalog[profile.Name] = await ProjectSchemaCatalog.ReadConnectionAsync(
-                        service, profile, _catalog.GetValueOrDefault(profile.Name),
-                        SetActivity, failures.Add, ct);
-                    updated++;
+                    var snapshot = await ReadCatalogProfileAsync(createService, profile, _catalog.GetValueOrDefault(profile.Name),
+                        ShowProgress, failures.Add, ct).WaitAsync(ct);
+                    ct.ThrowIfCancellationRequested();
+                    if (snapshot is not null)
+                    {
+                        _catalog[profile.Name] = snapshot;
+                        updated++;
+                    }
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
                     failures.Add($"{profile.Name}: {ExceptionReport.Summarize(ex)}");
                 }
+                processed++;
+                ActivityPercent = processed * 100.0 / profiles.Length;
             }
         }
         finally
         {
+            ShowProgress(ct.IsCancellationRequested ? "Saving completed connections…" : "Saving catalog…");
             try
             {
                 if (updated > 0) SaveCatalog();
@@ -148,7 +167,26 @@ public partial class MainViewModel
         Report(failures.Count == 0 ? $"Refreshed {updated} connection(s)." :
             $"Refreshed with {failures.Count} issue(s). See Project catalog for details.",
             failures.Count == 0 ? StatusKind.Ok : StatusKind.Error);
-    }, cancellable: true);
+    }, cancellable: true, showImmediately: true);
+
+    // The SDK can still be opening a cluster or bucket after the user cancels. This task owns
+    // that connection until it can dispose it. The refresh can return immediately via WaitAsync.
+    private static async Task<CatalogConnection?> ReadCatalogProfileAsync(
+        Func<ICouchbaseService> createService, ConnectionProfile profile, CatalogConnection? previous, Action<string> progress,
+        Action<string> reportFailure, CancellationToken ct)
+    {
+        try
+        {
+            await using var service = createService();
+            return await ProjectSchemaCatalog.ReadConnectionAsync(service, profile, previous,
+                detail => { if (!ct.IsCancellationRequested) progress(detail); },
+                issue => { if (!ct.IsCancellationRequested) reportFailure(issue); }, ct);
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
 
     private void SaveCatalog() => _catalogStore.Save(SavedConnections
         .Select(profile => _catalog.GetValueOrDefault(profile.Name))

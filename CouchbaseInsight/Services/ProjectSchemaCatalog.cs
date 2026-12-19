@@ -54,18 +54,23 @@ internal sealed class ProjectSchemaCatalog(string directory)
         ICouchbaseService service, ConnectionProfile profile, CatalogConnection? previous,
         Action<string> progress, Action<string> reportFailure, CancellationToken ct)
     {
-        await service.ConnectAsync(profile.ToSettings());
+        await service.ConnectAsync(profile.ToSettings(), ct);
         ct.ThrowIfCancellationRequested();
+        progress($"Listing buckets in {profile.Name}");
         var buckets = new List<CatalogBucket>();
-        foreach (var bucket in await service.GetBucketsAsync())
+        var bucketNames = await service.GetBucketsAsync(ct);
+        for (var bucketIndex = 0; bucketIndex < bucketNames.Count; bucketIndex++)
         {
             ct.ThrowIfCancellationRequested();
+            var bucket = bucketNames[bucketIndex];
             var oldBucket = previous?.Buckets.FirstOrDefault(item => item.Name == bucket);
-            progress($"{profile.Name} / {bucket}");
+            var bucketProgress = $"Bucket {bucketIndex + 1:N0} of {bucketNames.Count:N0}";
+            progress($"{bucketProgress} · Listing scopes in {profile.Name} / {bucket}");
             IReadOnlyList<ScopeInfo> scopes;
             try
             {
-                scopes = await service.GetScopesAsync(bucket);
+                scopes = await service.GetScopesAsync(bucket, ct);
+                ct.ThrowIfCancellationRequested();
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -75,6 +80,8 @@ internal sealed class ProjectSchemaCatalog(string directory)
             }
 
             var indexedScopes = new List<CatalogScope>();
+            var collectionCount = scopes.Sum(scope => scope.Collections.Count);
+            var collectionIndex = 0;
             foreach (var scope in scopes)
             {
                 var oldScope = oldBucket?.Scopes.FirstOrDefault(item => item.Name == scope.Name);
@@ -83,7 +90,8 @@ internal sealed class ProjectSchemaCatalog(string directory)
                 {
                     ct.ThrowIfCancellationRequested();
                     var path = $"{profile.Name} / {bucket} / {scope.Name} / {collection}";
-                    progress(path);
+                    progress($"{bucketProgress} · Collection {++collectionIndex:N0} of {collectionCount:N0} in bucket" +
+                        $"{Environment.NewLine}{path}");
                     CatalogField[]? fields;
                     try
                     {

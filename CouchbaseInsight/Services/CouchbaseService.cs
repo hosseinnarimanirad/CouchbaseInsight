@@ -4,6 +4,8 @@ using Couchbase.Core.Exceptions.KeyValue;
 using Couchbase.Core.IO.Serializers;
 using Couchbase.Diagnostics;
 using Couchbase.KeyValue;
+using Couchbase.Management.Buckets;
+using Couchbase.Management.Collections;
 using Couchbase.Query;
 using CouchbaseInsight.Models;
 
@@ -17,9 +19,10 @@ public class CouchbaseService : ICouchbaseService
 
     public bool IsConnected => _cluster is not null;
 
-    public async Task<string> ConnectAsync(ConnectionSettings settings)
+    public async Task<string> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken = default)
     {
         await DisconnectAsync();
+        cancellationToken.ThrowIfCancellationRequested();
 
         var info = ConnectionStringInspector.Inspect(settings.ConnectionString);
 
@@ -44,7 +47,7 @@ public class CouchbaseService : ICouchbaseService
         {
             cluster = await Cluster.ConnectAsync(settings.ConnectionString, options);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new ClusterConnectException(
                 "Bootstrap failed — no seed host could be reached.",
@@ -54,6 +57,7 @@ public class CouchbaseService : ICouchbaseService
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Gate on the two services whose absence makes a session useless, not on the default
             // set, which demands every service on every node: a node hosting one this tool never
             // touches would otherwise fail an entirely usable connection. (The "Service mgmt is
@@ -62,10 +66,16 @@ public class CouchbaseService : ICouchbaseService
             // nodes at all, which the empty-map check after this block now reports directly.)
             await cluster.WaitUntilReadyAsync(
                 ReadyTimeout,
-                new WaitUntilReadyOptions().ServiceTypes(ServiceType.KeyValue, ServiceType.Query));
+                new WaitUntilReadyOptions().ServiceTypes(ServiceType.KeyValue, ServiceType.Query)
+                    .CancellationToken(cancellationToken));
         }
         catch (Exception ex)
         {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                await cluster.DisposeAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
             // Bootstrap succeeded, so the cluster object already holds the addresses that came back
             // in the config map. Capture them before disposing — comparing those against the seeds
             // is what makes an otherwise blank timeout diagnosable.
@@ -84,9 +94,10 @@ public class CouchbaseService : ICouchbaseService
         // the seed list is still in hand, instead of letting it surface later as an unrelated-
         // looking "Service mgmt is either not configured or cannot be reached" from the first call.
         var resolved = await ConnectionDiagnostics.ResolvedNodesAsync(cluster);
-        if (resolved.Count == 0)
+        if (resolved.Count == 0 || cancellationToken.IsCancellationRequested)
         {
             await cluster.DisposeAsync();
+            cancellationToken.ThrowIfCancellationRequested();
             throw new ClusterConnectException(
                 "Bootstrapped, but the cluster map produced no usable nodes — the addresses the " +
                 "cluster advertises are not reachable from this machine. Check 'External network'.",
@@ -106,18 +117,19 @@ public class CouchbaseService : ICouchbaseService
         }
     }
 
-    public async Task<IReadOnlyList<string>> GetBucketsAsync()
+    public async Task<IReadOnlyList<string>> GetBucketsAsync(CancellationToken cancellationToken = default)
     {
         var cluster = EnsureConnected();
-        var buckets = await cluster.Buckets.GetAllBucketsAsync();
+        var buckets = await cluster.Buckets.GetAllBucketsAsync(new GetAllBucketsOptions().CancellationToken(cancellationToken));
         return buckets.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public async Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket)
+    public async Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket, CancellationToken cancellationToken = default)
     {
         var cluster = EnsureConnected();
         var bucketObj = await cluster.BucketAsync(bucket);
-        var scopes = await bucketObj.Collections.GetAllScopesAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+        var scopes = await bucketObj.Collections.GetAllScopesAsync(new GetAllScopesOptions().CancellationToken(cancellationToken));
 
         return scopes
             .Select(s => new ScopeInfo
