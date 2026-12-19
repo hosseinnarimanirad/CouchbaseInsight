@@ -18,6 +18,8 @@ public sealed record CatalogResult(
         .OfType<string>());
 
     public string Name => Field ?? Collection ?? Scope ?? Bucket ?? Connection;
+    public IReadOnlyList<CatalogResult> Children { get; init; } = [];
+    public bool IsExpanded { get; set; }
 }
 
 public partial class MainViewModel
@@ -25,7 +27,7 @@ public partial class MainViewModel
     private const int SchemaExplorerTab = 1;
     private readonly Dictionary<string, CatalogConnection> _catalog = new(StringComparer.OrdinalIgnoreCase);
     private ProjectSchemaCatalog _catalogStore = null!;
-    private CatalogResult[] _catalogEntries = [];
+    private CatalogResult[] _catalogTree = [];
     private ConnectionSettings? _activeSettings;
     private Task _schemaScopesLoaded = Task.CompletedTask;
 
@@ -58,8 +60,8 @@ public partial class MainViewModel
 
     private void RebuildCatalogResults()
     {
-        _catalogEntries = SavedConnections.SelectMany(profile =>
-            CatalogEntries(profile.Name, _catalog.GetValueOrDefault(profile.Name))).ToArray();
+        _catalogTree = SavedConnections.Select(profile =>
+            BuildCatalogBranch(profile.Name, _catalog.GetValueOrDefault(profile.Name))).ToArray();
         var indexed = SavedConnections.Select(profile => _catalog.GetValueOrDefault(profile.Name))
             .OfType<CatalogConnection>().ToArray();
         var collections = indexed.SelectMany(connection => connection.Buckets)
@@ -74,26 +76,28 @@ public partial class MainViewModel
         RefreshCatalogCommand.NotifyCanExecuteChanged();
     }
 
-    private static IEnumerable<CatalogResult> CatalogEntries(string name, CatalogConnection? connection)
+    private static CatalogResult BuildCatalogBranch(string name, CatalogConnection? connection)
     {
-        yield return new CatalogResult(name);
-        if (connection is null) yield break;
-
-        foreach (var bucket in connection.Buckets)
+        var buckets = new List<CatalogResult>();
+        foreach (var bucket in connection?.Buckets ?? [])
         {
-            yield return new CatalogResult(name, bucket.Name);
+            var scopes = new List<CatalogResult>();
             foreach (var scope in bucket.Scopes)
             {
-                yield return new CatalogResult(name, bucket.Name, scope.Name);
-                foreach (var collection in scope.Collections)
+                var collections = scope.Collections.Select(collection =>
+                    new CatalogResult(name, bucket.Name, scope.Name, collection.Name)
+                    {
+                        Children = (collection.Fields ?? []).Select(field => new CatalogResult(
+                            name, bucket.Name, scope.Name, collection.Name, field.Name, field.Types)).ToArray()
+                    }).ToArray();
+                scopes.Add(new CatalogResult(name, bucket.Name, scope.Name)
                 {
-                    yield return new CatalogResult(name, bucket.Name, scope.Name, collection.Name);
-                    foreach (var field in collection.Fields ?? [])
-                        yield return new CatalogResult(name, bucket.Name, scope.Name, collection.Name,
-                            field.Name, field.Types);
-                }
+                    Children = collections
+                });
             }
+            buckets.Add(new CatalogResult(name, bucket.Name) { Children = scopes });
         }
+        return new CatalogResult(name) { Children = buckets };
     }
 
     partial void OnCatalogSearchChanged(string value) => FilterCatalog();
@@ -101,10 +105,26 @@ public partial class MainViewModel
     private void FilterCatalog()
     {
         var search = CatalogSearch.Trim();
+        SelectedCatalogResult = null;
         CatalogResults = !HasProjectCatalog ? [] : search.Length == 0
-            ? _catalogEntries.Where(result => result.Field is null).ToArray()
-            : _catalogEntries.Where(result => (search.Contains('/') ? result.Path : result.Name)
-                .Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+            ? _catalogTree
+            : FilterCatalogTree(_catalogTree, search, search.Contains('/'));
+    }
+
+    private static CatalogResult[] FilterCatalogTree(
+        IReadOnlyList<CatalogResult> nodes, string search, bool matchPath)
+    {
+        var matches = new List<CatalogResult>();
+        foreach (var node in nodes)
+        {
+            var children = FilterCatalogTree(node.Children, search, matchPath);
+            var label = matchPath ? node.Path : node.Name;
+            if (children.Length > 0)
+                matches.Add(node with { Children = children, IsExpanded = true });
+            else if (label.Contains(search, StringComparison.OrdinalIgnoreCase))
+                matches.Add(node with { IsExpanded = false });
+        }
+        return matches.ToArray();
     }
 
     private bool CanRefreshCatalog() => !IsBusy && SavedConnections.Count > 0;

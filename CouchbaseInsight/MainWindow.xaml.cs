@@ -91,6 +91,12 @@ public partial class MainWindow : Window
             await OfferProjectCatalogAsync();
     }
 
+    private void CatalogTree_OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (DataContext is MainViewModel vm)
+            vm.SelectedCatalogResult = e.NewValue as CatalogResult;
+    }
+
     private async Task OfferProjectCatalogAsync()
     {
         if (!IsLoaded || !ProjectCatalogTab.IsSelected ||

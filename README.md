@@ -28,7 +28,8 @@ project's saved connections. The progress card shows the completed connections, 
 collection, and a **Cancel** button. Completed connections are saved if you cancel. Use **Refresh catalog**
 to update the stored buckets, scopes, collections, and field names and types inferred from up to 500
 documents per collection. If SQL++ reports a missing index, field discovery tries KV sampling
-on Couchbase Server 7.6 or later. Browse or search the saved catalog offline. Select
+on Couchbase Server 7.6 or later. Browse the saved connections, buckets, scopes, collections, and
+fields as a tree. Offline search expands matching paths so their parent nodes stay visible. Select
 a result and choose **Open in Schema explorer** or press Enter to connect automatically and navigate
 to its bucket, scope, or collection. Check **Catalog issues** for sources that could not be refreshed.
 

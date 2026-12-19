@@ -1287,19 +1287,50 @@
                                 </Expander>
                             </StackPanel>
                         </Border>
-                        <DataGrid ItemsSource="{Binding CatalogResults}" SelectedItem="{Binding SelectedCatalogResult}"
-                                  IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single"
-                                  AutomationProperties.Name="Catalog results"
-                                  Visibility="{Binding HasProjectCatalog, Converter={StaticResource BoolVis}}">
-                            <DataGrid.InputBindings>
-                                <KeyBinding Key="Enter" Command="{Binding OpenCatalogResultCommand}" />
-                            </DataGrid.InputBindings>
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="110" />
-                                <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="*" />
-                                <DataGridTextColumn Header="Field types" Binding="{Binding Types}" Width="170" />
-                            </DataGrid.Columns>
-                        </DataGrid>
+                        <Grid Visibility="{Binding HasProjectCatalog, Converter={StaticResource BoolVis}}">
+                            <TreeView ItemsSource="{Binding CatalogResults}"
+                                      SelectedItemChanged="CatalogTree_OnSelectedItemChanged"
+                                      AutomationProperties.Name="Catalog results"
+                                      Background="{DynamicResource Brush.Surface}"
+                                      BorderBrush="{DynamicResource Brush.Border}"
+                                      Padding="8" VirtualizingPanel.IsVirtualizing="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling">
+                                <TreeView.Resources>
+                                    <Style TargetType="TreeViewItem">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                        <Setter Property="Padding" Value="5,4" />
+                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                    </Style>
+                                </TreeView.Resources>
+                                <TreeView.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding OpenCatalogResultCommand}" />
+                                </TreeView.InputBindings>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                        <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Kind}" Style="{StaticResource Text.Caption}"
+                                                       Margin="10,0,0,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Types}" Style="{StaticResource Text.Caption}"
+                                                       Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                            <TextBlock Text="No matching catalog entries." HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CatalogResults.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
                     </DockPanel>
                 </TabItem>
             </TabControl>
