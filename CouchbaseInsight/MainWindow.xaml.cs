@@ -91,6 +91,12 @@ public partial class MainWindow : Window
             await OfferProjectCatalogAsync();
     }
 
+    private void FindById_OnClick(object sender, RoutedEventArgs e)
+    {
+        FindByIdTab.IsSelected = true;
+        Dispatcher.InvokeAsync(() => ProjectDocumentKeyBox.Focus());
+    }
+
     private void CatalogTree_OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         if (DataContext is MainViewModel vm)

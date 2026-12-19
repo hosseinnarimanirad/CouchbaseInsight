@@ -23,6 +23,11 @@ and disconnects the active cluster. The app reopens the last selected project on
 Existing profiles and queries are available under **Default**. To rename the current project,
 select the pencil button beside **New project…**. Renaming keeps the project open with its existing data.
 
+**Find by ID.** Enter an exact document key and press Enter or **Search all collections**.
+The app lists collections live on each saved connection in the current project and checks the key
+through the data service, including collections without indexes. Cancel keeps matches found so far.
+Select a match and choose **Open document** to connect and fetch the document in **Documents**.
+
 **Project catalog.** On the first visit to an unbuilt catalog, the tab offers to connect to the
 project's saved connections. The progress card shows the completed connections, current bucket and
 collection, and a **Cancel** button. Completed connections are saved if you cancel. Use **Refresh catalog**

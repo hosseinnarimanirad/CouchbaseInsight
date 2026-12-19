@@ -170,6 +170,14 @@ public class CouchbaseService : ICouchbaseService
         return documents;
     }
 
+    public async Task<bool> DocumentExistsAsync(DocumentCollection collection, string key, CancellationToken cancellationToken)
+    {
+        var target = await GetCollectionAsync(collection);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = await target.ExistsAsync(key, options => options.CancellationToken(cancellationToken));
+        return result.Exists;
+    }
+
     public async Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key)
     {
         var target = await GetCollectionAsync(collection);

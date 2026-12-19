@@ -26,6 +26,7 @@ public interface ICouchbaseService : IAsyncDisposable
 
     Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(DocumentCollection collection, string? afterKey, int limit);
     Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key);
+    Task<bool> DocumentExistsAsync(DocumentCollection collection, string key, CancellationToken cancellationToken);
     Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document);
     Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas);
 

@@ -101,6 +101,8 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCatalogCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SearchProjectDocumentsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenProjectDocumentCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenCatalogResultCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveConnectionCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteConnectionCommand))]
@@ -1586,6 +1588,7 @@ public partial class MainViewModel : ObservableObject
         if (existing is null) SavedConnections.Add(profile);
 
         _store.Save(SavedConnections);
+        ResetProjectDocumentSearch();
         if (oldSettings is not null && !SameConnection(oldSettings, profile.ToSettings()))
             InvalidateCatalog(name);
         RebuildCatalogResults();
@@ -1616,6 +1619,7 @@ public partial class MainViewModel : ObservableObject
             return;
 
         SavedConnections.Remove(profile);
+        ResetProjectDocumentSearch();
         _store.Save(SavedConnections);
         InvalidateCatalog(profile.Name);
         RebuildCatalogResults();

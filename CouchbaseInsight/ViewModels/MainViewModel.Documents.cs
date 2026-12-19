@@ -178,13 +178,15 @@ public partial class MainViewModel
         : $"Page {_previousDocumentPages.Count + 1} · {DocumentRows.Count} document(s)";
 
     [RelayCommand(CanExecute = nameof(CanFindDocument))]
-    private Task FindDocumentAsync() => RunGuarded("Finding document by ID…", async () =>
+    private Task FindDocumentAsync() => RunGuarded("Finding document by ID…", FindSelectedDocumentAsync);
+
+    private async Task FindSelectedDocumentAsync()
     {
         var key = DocumentKey;
         var document = await _couchbase.GetDocumentAsync(SelectedDocumentCollection!, key);
         ShowDocumentSearch(document);
         Report(DocumentListSummary, document is null ? StatusKind.Idle : StatusKind.Ok);
-    });
+    }
 
     private void ShowDocumentSearch(DocumentRow? document)
     {
