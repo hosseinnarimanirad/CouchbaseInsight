@@ -1354,8 +1354,12 @@
                                         </TextBox.InputBindings>
                                     </TextBox>
                                 </DockPanel>
-                                <TextBlock Text="Search by exact ID across all saved connections in this project."
-                                           Style="{StaticResource Text.Caption}" Margin="0,8,0,0" />
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <CheckBox Style="{StaticResource Switch}" Content="List collections live"
+                                              IsChecked="{Binding DiscoverCollectionsLive}" />
+                                    <TextBlock Text="By default, search uses Project catalog paths. Enable to include newly added collections."
+                                               Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                </StackPanel>
                                 <TextBlock Text="{Binding ProjectSearchSummary}" Style="{StaticResource Text.Secondary}" />
                                 <TextBox Text="{Binding ProjectSearchIssues, Mode=OneWay}" IsReadOnly="True"
                                          TextWrapping="Wrap" MaxHeight="110" VerticalScrollBarVisibility="Auto">
@@ -1371,6 +1375,12 @@
                                 </TextBox>
                             </StackPanel>
                         </Border>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="2*" MinHeight="70" />
+                                <RowDefinition Height="6" />
+                                <RowDefinition Height="3*" MinHeight="90" />
+                            </Grid.RowDefinitions>
                         <DataGrid ItemsSource="{Binding ProjectDocumentMatches}" SelectedItem="{Binding SelectedProjectDocument}"
                                   IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single"
                                   AutomationProperties.Name="Document matches">
@@ -1385,6 +1395,17 @@
                                 <DataGridTextColumn Header="Document ID" Binding="{Binding Key}" Width="2*" />
                             </DataGrid.Columns>
                         </DataGrid>
+                            <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                            <Border Grid.Row="2" Style="{StaticResource Card.Flush}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="Document JSON" Style="{StaticResource Text.Heading}"
+                                               Margin="10,6" />
+                                    <ae:TextEditor Style="{StaticResource Editor}" IsReadOnly="True" ShowLineNumbers="True"
+                                                   AutomationProperties.Name="Document preview" v:Editors.Syntax="Json"
+                                                   v:Editors.Text="{Binding ProjectDocumentPreview, Mode=OneWay}" />
+                                </DockPanel>
+                            </Border>
+                        </Grid>
                     </DockPanel>
                 </TabItem>
             </TabControl>

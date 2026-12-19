@@ -5,7 +5,7 @@ using CouchbaseInsight.Models;
 namespace CouchbaseInsight.Services;
 
 internal sealed record CatalogConnection(string Name, DateTimeOffset RefreshedAt, CatalogBucket[] Buckets);
-internal sealed record CatalogBucket(string Name, CatalogScope[] Scopes);
+internal sealed record CatalogBucket(string Name, CatalogScope[] Scopes, bool ListingFailed = false);
 internal sealed record CatalogScope(string Name, CatalogCollection[] Collections);
 internal sealed record CatalogCollection(string Name, CatalogField[]? Fields, bool SamplingUnavailable = false,
     bool IsEmpty = false);
@@ -76,7 +76,7 @@ internal sealed class ProjectSchemaCatalog(string directory)
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 reportFailure($"{profile.Name} / {bucket}: {ExceptionReport.Summarize(ex)}");
-                buckets.Add(oldBucket ?? new CatalogBucket(bucket, []));
+                buckets.Add(new CatalogBucket(bucket, oldBucket?.Scopes ?? [], ListingFailed: true));
                 continue;
             }
 

@@ -22,9 +22,47 @@ public partial class MainViewModel
 
     [ObservableProperty] private string _projectSearchSummary = "";
     [ObservableProperty] private string _projectSearchIssues = "";
+    [ObservableProperty] private bool _discoverCollectionsLive;
+    [ObservableProperty] private string _projectDocumentPreview = "";
+    private CancellationTokenSource? _previewRequest;
+    private Func<ICouchbaseService> _projectDocumentService = static () => new CouchbaseService();
     public ObservableCollection<ProjectDocumentMatch> ProjectDocumentMatches { get; } = [];
 
     partial void OnProjectDocumentKeyChanged(string value) => ResetProjectDocumentSearch();
+
+    partial void OnSelectedProjectDocumentChanged(ProjectDocumentMatch? value)
+    {
+        _previewRequest?.Cancel();
+        ProjectDocumentPreview = "";
+        if (value is not null) _ = PreviewProjectDocumentAsync(value);
+    }
+
+    private async Task PreviewProjectDocumentAsync(ProjectDocumentMatch match)
+    {
+        var profile = SavedConnections.FirstOrDefault(item => item.Name == match.Connection);
+        if (profile is null) return;
+        using var request = new CancellationTokenSource();
+        _previewRequest = request;
+        ProjectDocumentPreview = "Loading document…";
+        try
+        {
+            await using var service = _projectDocumentService();
+            await service.ConnectAsync(profile.ToSettings(), request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            var document = await service.GetDocumentAsync(match.Collection, match.Key, request.Token);
+            if (!request.IsCancellationRequested)
+                ProjectDocumentPreview = document is null ? "Document no longer available." : FormatDocument(document);
+        }
+        catch (Exception ex)
+        {
+            if (!request.IsCancellationRequested)
+                ProjectDocumentPreview = $"Could not load document. {ExceptionReport.Summarize(ex)}";
+        }
+        finally
+        {
+            if (_previewRequest == request) _previewRequest = null;
+        }
+    }
 
     private void ResetProjectDocumentSearch()
     {
@@ -44,8 +82,10 @@ public partial class MainViewModel
         RunGuarded("Searching for document ID…", async ct =>
         {
             ResetProjectDocumentSearch();
+            _projectDocumentService = createService;
             var key = ProjectDocumentKey;
             var profiles = SavedConnections.ToArray();
+            var discoverLive = DiscoverCollectionsLive;
             var failures = new List<string>();
             var checkedCount = 0;
             var completed = 0;
@@ -66,6 +106,44 @@ public partial class MainViewModel
                     await using var service = createService();
                     await service.ConnectAsync(profile.ToSettings(), ct);
                     ct.ThrowIfCancellationRequested();
+                    var catalog = _catalog.GetValueOrDefault(profile.Name);
+                    var attempted = new HashSet<DocumentCollection>();
+                    var lookupErrors = new Dictionary<DocumentCollection, string>();
+
+                    async Task CheckAsync(DocumentCollection collection)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (!attempted.Add(collection)) return;
+                        var path = $"{profile.Name} / {collection.Path}";
+                        Progress(path);
+                        try
+                        {
+                            var found = await service.DocumentExistsAsync(collection, key, ct);
+                            ct.ThrowIfCancellationRequested();
+                            checkedCount++;
+                            if (found) ProjectDocumentMatches.Add(new ProjectDocumentMatch(profile.Name, collection, key));
+                        }
+                        catch (Exception ex) when (!ct.IsCancellationRequested)
+                        {
+                            lookupErrors[collection] = $"{path}: {ExceptionReport.Summarize(ex)}";
+                        }
+                    }
+
+                    if (!discoverLive && catalog is not null)
+                    {
+                        // Field sampling and document counts say nothing about whether this key exists now.
+                        foreach (var bucket in catalog.Buckets)
+                        foreach (var scope in bucket.Scopes)
+                        foreach (var collection in scope.Collections)
+                            await CheckAsync(new DocumentCollection(bucket.Name, scope.Name, collection.Name));
+
+                        if (attempted.Count > 0 && lookupErrors.Count == 0 &&
+                            catalog.Buckets.All(bucket => !bucket.ListingFailed && bucket.Scopes.Length > 0))
+                            return;
+                    }
+
+                    ct.ThrowIfCancellationRequested();
+                    Progress($"Listing collections in {profile.Name}");
                     foreach (var bucket in await service.GetBucketsAsync(ct))
                     {
                         ct.ThrowIfCancellationRequested();
@@ -84,21 +162,9 @@ public partial class MainViewModel
                         foreach (var scope in scopes)
                         foreach (var name in scope.Collections)
                         {
-                            ct.ThrowIfCancellationRequested();
                             var collection = new DocumentCollection(bucket, scope.Name, name);
-                            var path = $"{profile.Name} / {collection.Path}";
-                            Progress(path);
-                            try
-                            {
-                                var found = await service.DocumentExistsAsync(collection, key, ct);
-                                ct.ThrowIfCancellationRequested();
-                                checkedCount++;
-                                if (found) ProjectDocumentMatches.Add(new ProjectDocumentMatch(profile.Name, collection, key));
-                            }
-                            catch (Exception ex) when (!ct.IsCancellationRequested)
-                            {
-                                failures.Add($"{path}: {ExceptionReport.Summarize(ex)}");
-                            }
+                            await CheckAsync(collection);
+                            if (lookupErrors.TryGetValue(collection, out var error)) failures.Add(error);
                         }
                     }
                 }
@@ -127,7 +193,7 @@ public partial class MainViewModel
                 var prefix = ct.IsCancellationRequested ? "Cancelled · " : failures.Count > 0 ? "Partial results · " : "";
                 ProjectSearchSummary = $"{prefix}{ProjectDocumentMatches.Count:N0} matches · " +
                     $"{checkedCount:N0} collections checked · {completed} of {profiles.Length} connections processed";
-                SelectedProjectDocument = ProjectDocumentMatches.FirstOrDefault();
+                if (!ct.IsCancellationRequested) SelectedProjectDocument = ProjectDocumentMatches.FirstOrDefault();
             }
             Report(ProjectSearchSummary, failures.Count > 0 ? StatusKind.Error : StatusKind.Ok);
         }, cancellable: true, showImmediately: true);

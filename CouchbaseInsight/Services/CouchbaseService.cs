@@ -178,12 +178,13 @@ public class CouchbaseService : ICouchbaseService
         return result.Exists;
     }
 
-    public async Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key)
+    public async Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key,
+        CancellationToken cancellationToken = default)
     {
         var target = await GetCollectionAsync(collection);
         try
         {
-            using var result = await target.GetAsync(key);
+            using var result = await target.GetAsync(key, options => options.CancellationToken(cancellationToken));
             return new DocumentRow(key, result.ContentAs<JsonElement>(), 0, result.Cas);
         }
         catch (DocumentNotFoundException)

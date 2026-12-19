@@ -84,14 +84,17 @@ public partial class MainViewModel
 
     partial void OnSelectedDocumentChanged(DocumentRow? value)
     {
-        SelectedDocumentJson = value?.Document.ValueKind switch
+        SelectedDocumentJson = FormatDocument(value);
+        UpdateDocumentCommands();
+    }
+
+    private static string FormatDocument(DocumentRow? value) =>
+        value?.Document.ValueKind switch
         {
             null => "",
             JsonValueKind.Undefined => "(Binary document)",
             _ => JsonSerializer.Serialize(value.Document, JsonText.Readable)
         };
-        UpdateDocumentCommands();
-    }
 
     partial void OnDocumentKeyChanged(string value) => FindDocumentCommand.NotifyCanExecuteChanged();
     partial void OnIsBusyChanged(bool value) => UpdateDocumentCommands();

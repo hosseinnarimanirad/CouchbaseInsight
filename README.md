@@ -24,9 +24,12 @@ Existing profiles and queries are available under **Default**. To rename the cur
 select the pencil button beside **New project…**. Renaming keeps the project open with its existing data.
 
 **Find by ID.** Enter an exact document key and press Enter or **Search all collections**.
-The app lists collections live on each saved connection in the current project and checks the key
-through the data service, including collections without indexes. Cancel keeps matches found so far.
-Select a match and choose **Open document** to connect and fetch the document in **Documents**.
+The app uses **Project catalog** paths and checks the key live through the data service on every
+saved connection, including collections without indexes or sampled fields. It lists paths live
+when a connection has no usable catalog, a bucket listing failed, or a cached lookup fails.
+Enable **List collections live** to include newly added collections before the next catalog refresh.
+Cancel keeps matches found so far.
+Select a match to preview its JSON below the results. **Open document** opens it in **Documents**.
 
 **Project catalog.** On the first visit to an unbuilt catalog, the tab offers to connect to the
 project's saved connections. The progress card shows the completed connections, current bucket and
