@@ -1854,6 +1854,7 @@ public partial class MainViewModel : ObservableObject
         var watch = Stopwatch.StartNew();
         var runStatus = "Failed";
         var preferTable = QueryRows.Count == 0 || ShowQueryTable;
+        var savedQueryId = _openQuery?.Id;
         var connection = ActiveHistoryTarget;
         var output = new QueryOutput(Hint: "Running…", Target: ConnectionSummary, Session: _session, Variables: variables);
         ApplyOutput(output);
@@ -1903,7 +1904,7 @@ public partial class MainViewModel : ObservableObject
             if (page == _page) IsQueryRunning = false;
             if (page == _page) ApplyOutput(output);
             else { page.Output = output; page.Row = 0; }
-            RememberRun(page, statement, started, watch, runStatus, output, connection);
+            RememberRun(page, statement, started, watch, runStatus, output, connection, savedQueryId);
         }
     }
 

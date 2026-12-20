@@ -193,8 +193,9 @@ or outcome. Clear history removes all entries in the current project, even when 
 The project’s history folder stores each run separately with Windows current-user data
 protection. Statements, variable values and retained results can contain sensitive data.
 Project archives exclude history.
-Double-click a history row to return to its unchanged query tab. If that run is no longer
-open or the statement or variables changed, it opens a separate snapshot without execution.
+Double-click a history row to focus its matching tab, even after another run or a restart.
+This keeps any newer result in the tab. If no tab matches the query and variables, the
+first double-click opens a snapshot. Later double-clicks reuse that tab.
 Open always restores the statement and its result in a new tab without execution. Snapshots are kept
 for results up to 2,000 rows and 250,000 JSON characters. Larger results remain available
 in their original tabs. Run again uses the existing write checks. After reconnecting to the same

@@ -13,7 +13,7 @@ internal sealed class QueryHistoryStore(string projectDirectory)
     private static readonly JsonSerializerOptions Options = new() { MaxDepth = 128 };
 
     private sealed record StoredRun(DateTime Started, string Target, string Statement, string Outcome,
-        long Milliseconds, string Variables, HistoryTarget? Connection, QueryOutput? Output);
+        long Milliseconds, string Variables, HistoryTarget? Connection, QueryOutput? Output, Guid? SavedQueryId = null);
 
     private IEnumerable<string> Files() => Directory.Exists(_directory)
         ? Directory.EnumerateFiles(_directory, "*.run").OrderDescending(StringComparer.Ordinal)
@@ -37,6 +37,7 @@ internal sealed class QueryHistoryStore(string projectDirectory)
                 {
                     Variables = run.Variables,
                     Connection = run.Connection,
+                    SavedQueryId = run.SavedQueryId,
                     Session = -1,
                     Output = run.Output is { } output ? output with { Session = -1 } : null
                 });
@@ -49,7 +50,7 @@ internal sealed class QueryHistoryStore(string projectDirectory)
     internal void Append(HistoryEntry entry)
     {
         var run = new StoredRun(entry.Started, entry.Target, entry.Statement, entry.Outcome,
-            entry.Milliseconds, entry.Variables, entry.Connection, entry.Output);
+            entry.Milliseconds, entry.Variables, entry.Connection, entry.Output, entry.SavedQueryId);
         var bytes = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(run, Options),
             null, DataProtectionScope.CurrentUser);
         Directory.CreateDirectory(_directory);

@@ -20,7 +20,9 @@ public sealed partial class QueryPage(QueryEditorViewModel editor, int number) :
     internal bool Dirty;
     internal QueryOutput Output = new();
     internal int Row = -1;
+    internal Guid TabId { get; } = Guid.NewGuid();
     internal Guid HistoryRun;
+    internal Guid? SnapshotQueryId;
 }
 
 internal sealed record QueryOutput(string Json = "", IReadOnlyList<JsonElement>? Rows = null,
@@ -47,6 +49,8 @@ public sealed record HistoryEntry(DateTime Started, string Target, string Statem
     internal QueryOutput? Output { get; init; }
     internal int Session { get; init; }
     internal Guid RunId { get; } = Guid.NewGuid();
+    internal Guid SourceTabId { get; init; }
+    internal Guid? SavedQueryId { get; init; }
     internal HistoryTarget? Connection { get; init; }
     public string Caption => $"{Started:yyyy-MM-dd HH:mm:ss}  ·  {Target}  ·  {Milliseconds:N0} ms";
     public string Preview => Statement.ReplaceLineEndings(" ");
@@ -281,11 +285,13 @@ public partial class MainViewModel
         : null;
 
     private void RememberRun(QueryPage page, string statement, DateTime started, Stopwatch watch, string outcome,
-        QueryOutput output, HistoryTarget? connection)
+        QueryOutput output, HistoryTarget? connection, Guid? savedQueryId)
     {
         var entry = new HistoryEntry(started, output.Target, statement, outcome, watch.ElapsedMilliseconds)
         {
             // Keep a bounded set of full snapshots. Large results stay in their original tab.
+            SourceTabId = page.TabId,
+            SavedQueryId = savedQueryId,
             Session = output.Session,
             Connection = connection,
             Variables = output.Variables,
@@ -317,9 +323,16 @@ public partial class MainViewModel
     internal void GoToHistory(HistoryEntry item)
     {
         if (!CanChangePage) return;
-        // Match the execution, not just its SQL. Never replace edits or a more recent result.
-        var page = Pages.FirstOrDefault(p => p.HistoryRun == item.RunId && !p.Running &&
-            p.Editor.Statement == item.Statement && p.Editor.Variables == item.Variables);
+        // A tab can have many runs. Restored tabs and older history files have no shared run ID.
+        // Navigation must never replace a newer result, a running operation or a draft.
+        bool MatchesQuery(QueryPage p) =>
+            p.Editor.Statement == item.Statement && p.Editor.Variables == item.Variables;
+
+        var page = Pages.FirstOrDefault(p => p.HistoryRun == item.RunId && MatchesQuery(p))
+            ?? Pages.FirstOrDefault(p => p.TabId == item.SourceTabId && MatchesQuery(p))
+            ?? Pages.FirstOrDefault(p => MatchesQuery(p) && (item.SavedQueryId == null ||
+                (p == _page ? _openQuery : p.Saved)?.Id == item.SavedQueryId))
+            ?? Pages.FirstOrDefault(p => p.SnapshotQueryId == item.SavedQueryId && MatchesQuery(p));
         if (page != null) SelectTab(page);
         else OpenHistory(item);
     }
@@ -330,6 +343,7 @@ public partial class MainViewModel
         if (item is null || !CanChangePage) return;
         AddPage();
         _page.HistoryRun = item.RunId;
+        _page.SnapshotQueryId = item.SavedQueryId;
         QueryEditor.Load(item.Statement);
         QueryEditor.LoadVariables(item.Variables);
         ApplyOutput(item.Output ?? new(Hint: "Large result not retained. Run again to inspect the rows."));
