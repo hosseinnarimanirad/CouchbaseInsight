@@ -205,6 +205,11 @@ Results, history, credentials and write permissions are excluded. Startup does n
 leading zeros. A query like SELECT RAW phone FROM $phones AS phone reads this array
 without requiring a collection. Only referenced parameters are sent to the SDK.
 
+Type `$` in the SQL++ editor to list variables from this tab. Continue typing to filter
+the list. Choose a name with the arrow keys and press Enter or Tab, or click a name.
+Escape dismisses the list. Suggestions stay hidden in comments, quoted strings and
+backticked identifiers, and while the Variables JSON is empty or invalid.
+
 **Extract** replaces the selected suggestion with a named parameter and adds its value
 to the current tab. The suggestion list prioritizes literal arrays. Computed lists such
 as [p.id, p.code] stay in the query. Edit the proposed name before extracting.

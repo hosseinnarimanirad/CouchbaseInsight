@@ -13,7 +13,7 @@ public sealed record LiteralSuggestion(int Offset, string Literal, string Json, 
 public static partial class QueryParameters
 {
     // Consume quoted text and comments before matching names and brackets.
-    [GeneratedRegex("""--[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)|'(?:\\[\s\S]|''|[^'\\])*(?:'|\z)|"(?:\\[\s\S]|""|[^"\\])*(?:"|\z)|\x60(?:\x60\x60|[^\x60])*(?:\x60|\z)|(?<![\w$])\$[a-z_]\w*|[\[\]]|(?<![\w.$])(?:true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?![\w.])""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""--[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)|'(?:\\[\s\S]|''|[^'\\])*(?:'|\z)|"(?:\\[\s\S]|""|[^"\\])*(?:"|\z)|\x60(?:\x60\x60|[^\x60])*(?:\x60|\z)|(?<![\w$])\$(?:[a-z_]\w*)?|[\[\]]|(?<![\w.$])(?:true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?![\w.])""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Tokens();
 
     [GeneratedRegex(@"^[a-zA-Z_][a-zA-Z_0-9]*\z")]
@@ -41,13 +41,25 @@ public static partial class QueryParameters
         return values;
     }
 
+    // Use the same SQL++ lexer as execution so quoted names and comments stay literal.
+    public static bool IsParameterStart(string sql, int offset)
+    {
+        if ((uint)offset >= sql.Length || sql[offset] != '$') return false;
+        foreach (var token in Tokens().EnumerateMatches(sql))
+        {
+            if (token.Index >= offset) return token.Index == offset;
+            if (token.Index + token.Length > offset) return false;
+        }
+        return false;
+    }
+
     public static Dictionary<string, JsonElement> Bind(string sql, string text)
     {
         var values = Parse(text);
         var used = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (Match token in Tokens().Matches(sql))
         {
-            if (token.Value[0] != '$') continue;
+            if (token.Length < 2 || token.Value[0] != '$') continue;
             var name = token.Value[1..];
             if (!values.TryGetValue(name, out var value)) throw new FormatException($"Enter a value for {token.Value}.");
             used[name] = value;
