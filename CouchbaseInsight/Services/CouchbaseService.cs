@@ -34,7 +34,7 @@ public class CouchbaseService : ICouchbaseService
         var info = ConnectionStringInspector.Inspect(settings.ConnectionString);
 
         var options = new ClusterOptions()
-            .WithCredentials(settings.Username, settings.Password);
+            .WithPasswordAuthentication(settings.Username, settings.Password);
 
         options.Serializer = SystemTextJsonSerializer.Create();
 
