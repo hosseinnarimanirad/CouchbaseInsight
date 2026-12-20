@@ -198,7 +198,9 @@ This keeps any newer result in the tab. If no tab matches the query and variable
 first open restores a snapshot without executing the query. Both actions reuse that tab.
 Snapshots are kept
 for results up to 2,000 rows and 250,000 JSON characters. Larger results remain available
-in their original tabs. Run again uses the existing write checks. After reconnecting to the same
+in their original tabs. **Run again** uses the same tab matching as Open and runs the query
+there with the existing write checks. If the matching tab is already running, it only
+focuses that tab. After reconnecting to the same
 connection string, username and network mode, Run again can rerun the original statement
 and variables. If the connection differs, choose Run on active, Open only or Cancel.
 If the original destination cannot be verified after reconnecting, only Open is performed.

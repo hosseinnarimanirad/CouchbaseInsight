@@ -366,18 +366,18 @@ public partial class MainViewModel
                     "The statement and its original variables will be sent to the active connection.",
                     "Run on active", "Open only");
                 if (choice == PromptWindow.Choice.Cancel || !CanChangePage) return;
-                if (choice == PromptWindow.Choice.Alternative) { OpenHistorySnapshot(item); return; }
+                if (choice == PromptWindow.Choice.Alternative) { OpenHistory(item); return; }
             }
         }
         else if (item.Session != session || item.Target != ConnectionSummary)
         {
-            OpenHistorySnapshot(item);
+            OpenHistory(item);
             Report("The original connection could not be verified. Review the query before running it.", StatusKind.Idle);
             return;
         }
 
         if (session != _session || active != ActiveHistoryTarget || !CanRunHistory()) return;
-        OpenHistorySnapshot(item);
+        OpenHistory(item);
         if (RunQueryCommand.CanExecute(null)) await RunQueryCommand.ExecuteAsync(null);
     }
 }
