@@ -24,11 +24,26 @@ internal sealed record QueryOutput(string Json = "", IReadOnlyList<JsonElement>?
     int Count = -1, string Summary = "", string? Statement = null, bool Table = false,
     string Hint = "Run a query to see its rows here. Ctrl+F searches JSON.", string Target = "", int Session = 0, string Variables = "");
 
+// Do not retain credentials or rely on the shortened "first host + N" caption.
+internal sealed record HistoryTarget(string Address, string Username, bool External)
+{
+    internal string Description
+    {
+        get
+        {
+            var info = ConnectionStringInspector.Inspect(Address);
+            return $"{Username} · {info.Scheme}://{string.Join(", ", info.Seeds)}" +
+                   (External ? " (external network)" : "");
+        }
+    }
+}
+
 public sealed record HistoryEntry(DateTime Started, string Target, string Statement, string Outcome, long Milliseconds)
 {
     internal string Variables { get; init; } = "";
     internal QueryOutput? Output { get; init; }
     internal int Session { get; init; }
+    internal HistoryTarget? Connection { get; init; }
     public string Caption => $"{Started:HH:mm:ss}  ·  {Target}  ·  {Milliseconds:N0} ms";
     public string Preview => Statement.ReplaceLineEndings(" ");
 }
@@ -230,12 +245,18 @@ public partial class MainViewModel
         return true;
     }
 
-    private void RememberRun(string statement, DateTime started, Stopwatch watch, string outcome, QueryOutput output)
+    private HistoryTarget? ActiveHistoryTarget => _activeSettings is { } settings
+        ? new(settings.ConnectionString, settings.Username, settings.UseNetworkResolutionExternal)
+        : null;
+
+    private void RememberRun(string statement, DateTime started, Stopwatch watch, string outcome,
+        QueryOutput output, HistoryTarget? connection)
     {
         var entry = new HistoryEntry(started, output.Target, statement, outcome, watch.ElapsedMilliseconds)
         {
             // Keep a bounded set of full snapshots. Large results stay in their original tab.
             Session = output.Session,
+            Connection = connection,
             Variables = output.Variables,
             Output = output.Json.Length <= 250_000 && (output.Rows?.Count ?? 0) <= 2000 ? output : null
         };
@@ -257,16 +278,35 @@ public partial class MainViewModel
         SelectedTabIndex = QueryTab;
     }
 
+    private bool CanRunHistory() => CanChangePage && IsConnected && !IsProjectBusy;
+
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task RerunHistoryAsync(HistoryEntry? item)
     {
-        if (item is null || !CanChangePage || !IsConnected || IsProjectBusy) return;
-        OpenHistory(item);
-        if (item.Session != _session || item.Target != ConnectionSummary)
+        if (item is null || !CanRunHistory()) return;
+        var active = ActiveHistoryTarget;
+        var session = _session;
+        if (item.Connection != null && active != null)
         {
-            Report($"Opened without running. Original target: {item.Target}. Check the active connection before running.", StatusKind.Error);
+            if (item.Connection != active)
+            {
+                var choice = PromptWindow.Ask("Run on a different connection?",
+                    $"Original connection\n{item.Connection.Description}\n\nActive connection\n{active.Description}\n\n" +
+                    "The statement and its original variables will be sent to the active connection.",
+                    "Run on active", "Open only");
+                if (choice == PromptWindow.Choice.Cancel || !CanChangePage) return;
+                if (choice == PromptWindow.Choice.Alternative) { OpenHistory(item); return; }
+            }
+        }
+        else if (item.Session != session || item.Target != ConnectionSummary)
+        {
+            OpenHistory(item);
+            Report("The original connection could not be verified. Review the query before running it.", StatusKind.Idle);
             return;
         }
+
+        if (session != _session || active != ActiveHistoryTarget || !CanRunHistory()) return;
+        OpenHistory(item);
         if (RunQueryCommand.CanExecute(null)) await RunQueryCommand.ExecuteAsync(null);
     }
 }

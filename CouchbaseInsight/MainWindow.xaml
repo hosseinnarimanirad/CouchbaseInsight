@@ -494,7 +494,7 @@
                                                 <Button Style="{StaticResource Button.Small}" Content="Open" CommandParameter="{Binding}"
                                                         Command="{Binding DataContext.OpenHistoryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" />
                                                 <Button Style="{StaticResource Button.Small}" Content="Run again" Margin="6,0,0,0"
-                                                        ToolTip="Run on the current cluster" CommandParameter="{Binding}"
+                                                        ToolTip="Run the original query and variables. Confirm first if the connection changed." CommandParameter="{Binding}"
                                                         IsEnabled="{Binding DataContext.IsConnected, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                         Command="{Binding DataContext.RerunHistoryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" />
                                             </WrapPanel>

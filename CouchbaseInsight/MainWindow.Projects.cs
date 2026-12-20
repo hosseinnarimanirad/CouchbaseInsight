@@ -72,13 +72,13 @@ public partial class MainWindow
         if (_changingProject || DataContext is not MainViewModel { IsBusy: false } current) return;
         var project = _projects.ActiveProject;
         if (project.Id == Guid.Empty) return;
-        var answer = MessageBox.Show(this,
+        var answer = PromptWindow.Ask("Delete project",
             $"Permanently delete '{project.Name}' from this computer?\n\n" +
             (current.HasUnsavedPages ? "Your unsaved query edits will also be lost.\n\n" : "") +
             "This removes its saved connections, passwords, queries, catalog, and all files in its project folder. " +
             "Documents on Couchbase servers are unaffected.",
-            "Delete project", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+            "Delete", destructive: true, owner: this);
+        if (answer != PromptWindow.Choice.Accept) return;
 
         string? warning = null;
         var fallback = _projects.Projects.First(item => item.Id == Guid.Empty);
@@ -175,7 +175,7 @@ public partial class MainWindow
 
         if (error is not null) ShowProjectError(error);
         else if (message is not null)
-            MessageBox.Show(this, message, "Projects", MessageBoxButton.OK, MessageBoxImage.Information);
+            PromptWindow.Notify(this, "Projects", message);
     }
 
     private async Task SwitchProjectAsync(WorkspaceProject project, Action activate, bool discardConfirmed = false)
@@ -212,5 +212,5 @@ public partial class MainWindow
     }
 
     private void ShowProjectError(string message) =>
-        MessageBox.Show(this, message, "Projects", MessageBoxButton.OK, MessageBoxImage.Warning);
+        PromptWindow.Notify(this, "Projects", message, error: true);
 }

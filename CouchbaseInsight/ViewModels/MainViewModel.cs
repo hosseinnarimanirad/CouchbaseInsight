@@ -546,14 +546,13 @@ public partial class MainViewModel : ObservableObject
         var state = ExportState.Load(checkpointPath);
         if (state is not null)
         {
-            var answer = System.Windows.MessageBox.Show(
+            var answer = PromptWindow.Ask("Resume load?",
                 $"A load of '{collection}' ({coverage}, classes by '{discriminator}') stopped after " +
                 $"{state.DocumentsRead:N0} documents; its progress was saved " +
-                $"{state.UpdatedAt.ToLocalTime():yyyy-MM-dd HH:mm}.\n\nResume it? No starts over.",
-                "Resume load?", System.Windows.MessageBoxButton.YesNoCancel,
-                System.Windows.MessageBoxImage.Question);
-            if (answer == System.Windows.MessageBoxResult.Cancel) return;
-            if (answer == System.Windows.MessageBoxResult.No) state = null;
+                $"{state.UpdatedAt.ToLocalTime():yyyy-MM-dd HH:mm}.\n\nResume from this checkpoint or start over?",
+                "Resume", "Start over", destructive: true);
+            if (answer == PromptWindow.Choice.Cancel) return;
+            if (answer == PromptWindow.Choice.Alternative) state = null;
         }
 
         state ??= new ExportState
@@ -1849,6 +1848,7 @@ public partial class MainViewModel : ObservableObject
         var watch = Stopwatch.StartNew();
         var runStatus = "Failed";
         var preferTable = QueryRows.Count == 0 || ShowQueryTable;
+        var connection = ActiveHistoryTarget;
         var output = new QueryOutput(Hint: "Running…", Target: ConnectionSummary, Session: _session, Variables: variables);
         ApplyOutput(output);
         try
@@ -1897,7 +1897,7 @@ public partial class MainViewModel : ObservableObject
             if (page == _page) IsQueryRunning = false;
             if (page == _page) ApplyOutput(output);
             else { page.Output = output; page.Row = 0; }
-            RememberRun(statement, started, watch, runStatus, output);
+            RememberRun(statement, started, watch, runStatus, output, connection);
         }
     }
 

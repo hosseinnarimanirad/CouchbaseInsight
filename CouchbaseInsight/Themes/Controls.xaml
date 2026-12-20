@@ -1367,4 +1367,51 @@
         </Setter>
     </Style>
 
+    <Style x:Key="Dialog" TargetType="Window">
+        <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+        <Setter Property="ShowInTaskbar" Value="False" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="WindowChrome.WindowChrome">
+            <Setter.Value>
+                <WindowChrome CaptionHeight="40" ResizeBorderThickness="5" CornerRadius="0"
+                              GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False" />
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Brush.WindowEdge}" BorderThickness="1">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Background="{DynamicResource Brush.SurfaceAlt}" Height="40">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+                                    <Button x:Name="Minimize" Style="{StaticResource Button.Caption}" Content="&#xE921;"
+                                            AutomationProperties.Name="Minimize" Command="{x:Static v:DialogChrome.Minimize}"
+                                            CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <Button x:Name="ToggleSize" Style="{StaticResource Button.Caption}" Content="&#xE922;"
+                                            AutomationProperties.Name="Maximize or restore" Command="{x:Static v:DialogChrome.ToggleSize}"
+                                            CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <Button Style="{StaticResource Button.Caption.Close}" Content="&#xE8BB;" AutomationProperties.Name="Close"
+                                            Command="{x:Static v:DialogChrome.Close}" CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
+                                </StackPanel>
+                                <TextBlock Text="{TemplateBinding Title}" Margin="16,0,8,0" VerticalAlignment="Center"
+                                           Style="{StaticResource Text.Title}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <AdornerDecorator><ContentPresenter /></AdornerDecorator>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ResizeMode" Value="NoResize">
+                            <Setter TargetName="Minimize" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="ToggleSize" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="ToggleSize" Property="Content" Value="&#xE923;" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

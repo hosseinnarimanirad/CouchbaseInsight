@@ -190,8 +190,10 @@ The connected cluster shown in the title bar remains the execution target.
 **History.** The 30 most recent runs stay in memory until cleared, project switch or exit.
 Open restores a statement and its result in a new tab without execution. Snapshots are kept
 for results up to 2,000 rows and 250,000 JSON characters. Larger results remain available
-in their original tabs. Run again uses the existing write checks. After reconnecting, it opens
-the statement for review and requires a separate Run.
+in their original tabs. Run again uses the existing write checks. After reconnecting to the same
+connection string, username and network mode, Run again can rerun the original statement
+and variables. If the connection differs, choose Run on active, Open only or Cancel.
+If the original destination cannot be verified after reconnecting, only Open is performed.
 
 **Restoring the workspace.** On normal close or project switch, workspace.json in the project
 directory records open tools, saved query IDs, active section and tab, caret offsets, pane sizes and view

@@ -261,10 +261,10 @@ public partial class MainViewModel
     {
         var collection = SelectedDocumentCollection!;
         var document = SelectedDocument!;
-        var answer = MessageBox.Show(Application.Current.MainWindow,
+        var answer = PromptWindow.Ask("Delete document",
             $"Delete document '{document.Key}' from {collection.Path} on {ConnectionSummary}?",
-            "Delete document", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+            "Delete", destructive: true);
+        if (answer != PromptWindow.Choice.Accept) return;
 
         await RunGuarded("Deleting document…", async ct =>
         {

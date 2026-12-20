@@ -326,10 +326,10 @@ public partial class MainViewModel
     private void DeleteSavedQuery()
     {
         var query = SelectedSavedQuery!;
-        var answer = MessageBox.Show(
+        var answer = PromptWindow.Ask("Delete query",
             $"Delete the saved query '{query.Path}'?\n\nThis cannot be undone.",
-            "Delete query", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
-        if (answer != MessageBoxResult.OK || _queryStore is null) return;
+            "Delete", destructive: true);
+        if (answer != PromptWindow.Choice.Accept || _queryStore is null) return;
 
         try
         {
@@ -420,13 +420,13 @@ public partial class MainViewModel
         var queries = _queryStore?.ForConnection(connection) ?? [];
         if (queries.Count == 0) return true;
 
-        var answer = MessageBox.Show(
+        var answer = PromptWindow.Ask("Delete connection",
             $"'{connection}' has {queries.Count} saved quer{(queries.Count == 1 ? "y" : "ies")}, " +
             "which are deleted with it." + Environment.NewLine + Environment.NewLine +
             "Export them to a file first? They can be imported into another connection later.",
-            "Delete connection", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
-        if (answer == MessageBoxResult.Cancel) return false;
-        if (answer == MessageBoxResult.No) return true;
+            "Export and delete", "Delete only", destructive: true);
+        if (answer == PromptWindow.Choice.Cancel) return false;
+        if (answer == PromptWindow.Choice.Alternative) return true;
 
         var path = AskExportPath(connection);
         if (path is null) return false;

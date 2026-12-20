@@ -132,10 +132,10 @@ public partial class MainWindow : Window
         var project = _projects.ActiveProject;
         if (!_catalogPromptedProjects.Add(project.Id)) return;
 
-        var answer = MessageBox.Show(this,
+        var answer = PromptWindow.Ask("Build project catalog",
             $"Connect to all {vm.SavedConnections.Count} saved connections in '{project.Name}' and load their schemas?",
-            "Build project catalog", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-        if (answer == MessageBoxResult.Yes)
+            "Connect and load", owner: this);
+        if (answer == PromptWindow.Choice.Accept)
             await vm.RefreshCatalogCommand.ExecuteAsync(null);
     }
 
