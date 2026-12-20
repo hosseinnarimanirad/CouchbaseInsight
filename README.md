@@ -139,15 +139,24 @@ read — are pills in the pane header. Clicking a field lists its most frequent 
 ## Workspace
 
 Use the left rail to open Query, Schema, Documents, Project catalog or Find by ID.
-Each tool has a reusable tab. Closing a tool hides its view until you reopen it.
+Choose **+ Docs** or **+ Schema** for a fresh live tab. Selecting **Docs** or **Schema**
+on an Explorer collection opens that collection in a new tab. The rail returns to the
+last selected tab of each kind. Project catalog and Find by ID each reuse one tab.
+
+Each Documents tab keeps its collection, page history, search key, selected document and
+Table/JSON view. Use the collection dropdown to change the current tab. Each Schema tab
+keeps its selection, filters, scan settings and analysis. Closing a live tab releases its
+results. All tabs share the active project connection, write switch and foreground operation
+limit. Reconnecting clears live data. On restart, live tabs reopen without connecting or
+fetching data. Choose a collection after connecting.
 The dock keeps Explorer above Saved queries or History. Drag the divider to resize them.
 Select a collection for Query, Docs and Schema actions. In Documents, **Collections**
 toggles the local browser. **Connection** opens the connection form over your workspace.
 
 In Query, **Details** shows name, folder and tags. **Builder** shows query construction tools.
 **Format** breaks top-level SQL++ clauses onto separate lines and supports Undo.
-Open a result row, a document or a schema report in its own read-only JSON tab to keep
-a snapshot while you navigate. Snapshots stay in memory and close on project switch or exit.
+Use **Snapshot** in Documents or Schema, or **Open tab** for a result row, to keep
+a read-only JSON copy while you navigate. Snapshots stay in memory and close on project switch or exit.
 
 | Shortcut | Action |
 | --- | --- |

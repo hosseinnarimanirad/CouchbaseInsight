@@ -101,11 +101,13 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <Button Content="Collections" Style="{StaticResource Button.Small}" Click="ToggleCollections" Margin="0,0,8,0" />
-                        <Button DockPanel.Dock="Right" Content="Open document tab" Style="{StaticResource Button.Small}"
+                        <Button DockPanel.Dock="Right" Content="Snapshot" Style="{StaticResource Button.Small}"
                                 Command="{Binding PinDocumentCommand}" ToolTip="Open a read-only copy of this document"
                                 Visibility="{Binding SelectedDocumentJson, Converter={StaticResource NotEmptyVis}}" />
-                        <TextBlock Text="{Binding SelectedDocumentCollection.Path, TargetNullValue='No collection selected', FallbackValue='No collection selected'}"
-                               ToolTip="{Binding SelectedDocumentCollection.Path}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <ComboBox ItemsSource="{Binding DocumentCollections}" SelectedItem="{Binding SelectedDocumentCollection}"
+                                  IsSynchronizedWithCurrentItem="False" DisplayMemberPath="Path" TextSearch.TextPath="Path"
+                                  AutomationProperties.Name="Collection in this tab" Tag="Choose a collection" Margin="0,0,8,0"
+                                  ToolTip="{Binding SelectedDocumentCollection.Path, FallbackValue='Choose a collection'}" />
                     </DockPanel>
                     <DockPanel Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -160,7 +162,7 @@
                 </DockPanel>
             </Border>
 
-            <TabControl>
+            <TabControl SelectedIndex="{Binding DocumentViewIndex, Mode=TwoWay}">
                 <TabItem Header="Table" Tag="&#xE80A;">
                     <Border Style="{StaticResource Card.Flush}">
                         <Grid>

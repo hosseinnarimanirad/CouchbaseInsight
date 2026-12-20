@@ -40,6 +40,7 @@ public partial class MainViewModel
 
     partial void OnIsConnectedChanged(bool value)
     {
+        foreach (var tool in LiveTools()) tool.IsConnected = value;
         _session++;
         OnPropertyChanged(nameof(IsPreviousResult));
         OnPropertyChanged(nameof(PreviousResultMessage));

@@ -20,7 +20,7 @@ public partial class MainWindow
 
     private void Workspace_Key(object sender, KeyEventArgs e)
     {
-        if (DataContext is not MainViewModel vm || vm.IsWriteConfirmVisible || vm.IsActivityVisible) return;
+        if (DataContext is not MainViewModel vm || vm.IsWriteConfirmVisible || vm.ActivityOwner?.IsActivityVisible == true) return;
         var mods = Keyboard.Modifiers;
         bool queryKey = e.Key == Key.F5 || (mods == ModifierKeys.Control && e.Key is Key.Enter or Key.S);
         if (vm.SelectedTabIndex != 0 && queryKey)
@@ -67,9 +67,9 @@ public partial class MainWindow
         if (node.Collection != null)
         {
             Add("Open in new query", ExplorerDestination.Query);
-            Add("Browse documents", ExplorerDestination.Documents);
+            Add("Browse in new Documents tab", ExplorerDestination.Documents);
         }
-        Add("Open in Schema explorer", ExplorerDestination.Schema);
+        Add("Open in new Schema tab", ExplorerDestination.Schema);
         menu.IsOpen = true;
     }
 
@@ -172,6 +172,8 @@ public partial class MainWindow
         }));
         if (vm.CanChangePage)
         {
+            actions.Add(new("New Documents tab", () => vm.NewLiveTabCommand.Execute("2")));
+            actions.Add(new("New Schema tab", () => vm.NewLiveTabCommand.Execute("1")));
             Command("New query tab", vm.NewQueryCommand, "Ctrl+T");
             actions.Add(new("Close current tab", () => vm.CloseTabCommand.Execute(vm.CurrentTab), "Ctrl+W"));
             foreach (var page in vm.Tabs)

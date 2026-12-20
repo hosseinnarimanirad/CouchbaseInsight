@@ -32,22 +32,17 @@ public partial class MainViewModel : ObservableObject
     private readonly string? _projectDirectory;
     private CancellationTokenSource? _distinctValuesCts;
 
-    public MainViewModel(
-        ICouchbaseService couchbase, IConnectionStore store, IEnumerable<ConnectionProfile> profiles,
-        ISavedQueryStore queryStore, string? projectDirectory = null)
+    // Live tools share the project service, but never initialize another project or query library.
+    private MainViewModel(ICouchbaseService couchbase, IConnectionStore store,
+        string? projectDirectory, MainViewModel? owner)
     {
+        _owner = owner;
+        if (owner != null) Buckets = owner.Buckets;
+        _options = owner?._options ?? AppOptions.Load();
         _couchbase = couchbase;
         _store = store;
         _projectDirectory = projectDirectory;
-        QueryEditor = new QueryEditorViewModel(couchbase, Buckets, Report);
-        QueryEditor.PropertyChanged += OnQueryEditorChanged;
-        Pages.Add(_page = new QueryPage(QueryEditor, ++_nextPage));
-        // Before a connection is selected below: selecting one lists its saved queries.
-        InitSavedQueries(queryStore);
-
-        foreach (var p in profiles) SavedConnections.Add(p);
-        InitProjectCatalog();
-
+        if (owner == null) QueryEditor = new QueryEditorViewModel(couchbase, Buckets, Report);
         // Filtering runs through the default views, so the lists the window binds to and the views
         // filtered here are the same object — there is no second copy to keep in step.
         ClassesView = CollectionViewSource.GetDefaultView(Classes);
@@ -57,6 +52,21 @@ public partial class MainViewModel : ObservableObject
         FieldsView.Filter = o => Matches((o as FieldInfo)?.Name, FieldFilter);
 
         ApplyScanLimitDefaults();
+    }
+
+    public MainViewModel(
+        ICouchbaseService couchbase, IConnectionStore store, IEnumerable<ConnectionProfile> profiles,
+        ISavedQueryStore queryStore, string? projectDirectory = null)
+        : this(couchbase, store, projectDirectory, null)
+    {
+        QueryEditor.PropertyChanged += OnQueryEditorChanged;
+        Pages.Add(_page = new QueryPage(QueryEditor, ++_nextPage));
+        // Before a connection is selected below: selecting one lists its saved queries.
+        InitSavedQueries(queryStore);
+
+        foreach (var p in profiles) SavedConnections.Add(p);
+        InitProjectCatalog();
+
         _couchbase.GentleMode = _options.GentleMode;
 
         // Select the first saved profile, which populates the connection fields. When none are
@@ -144,6 +154,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDiagnostics))]
     private string _diagnostics = "";
+
+    partial void OnDiagnosticsChanged(string value)
+    {
+        if (_owner != null) _owner.Diagnostics = value;
+    }
 
     public bool HasDiagnostics => !string.IsNullOrWhiteSpace(Diagnostics);
 
@@ -392,7 +407,7 @@ public partial class MainViewModel : ObservableObject
 
     // ---- Options ----
 
-    private AppOptions _options = AppOptions.Load();
+    private AppOptions _options;
 
     [RelayCommand]
     private void OpenOptions()
@@ -404,6 +419,11 @@ public partial class MainViewModel : ObservableObject
         {
             window.Options.Save();
             _options = window.Options;
+            foreach (var tool in LiveTools())
+            {
+                tool._options = _options;
+                tool.ApplyScanLimitDefaults();
+            }
             ApplyScanLimitDefaults();
             _couchbase.GentleMode = _options.GentleMode;
             Report($"Options saved: batches of {_options.BatchSize:N0} documents, " +
@@ -1274,6 +1294,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Fills the class list from a report.</summary>
     private void ShowReport(JsonObject report)
     {
+        UpdateLiveTitle();
         _reportClasses.Clear();
         Classes.Clear();
         SelectedClassEntry = null;
@@ -1434,10 +1455,10 @@ public partial class MainViewModel : ObservableObject
     /// Query picker follows the statement's collection (see QueryEditorViewModel.Load).</summary>
     private void OpenInQuery(string key)
     {
-        if (!CanChangePage) return;
-        AddPage();
-        QueryEditor.Load($"SELECT META(c).id, c.*\nFROM {ShownKeyspace()} AS c\nUSE KEYS {JsonSerializer.Serialize(key)}");
-        SelectedTabIndex = QueryTab;
+        if (!Shell.CanChangePage) return;
+        Shell.AddPage();
+        Shell.QueryEditor.Load($"SELECT META(c).id, c.*\nFROM {ShownKeyspace()} AS c\nUSE KEYS {JsonSerializer.Serialize(key)}");
+        Shell.SelectedTabIndex = QueryTab;
         Report($"Query tab: document '{key}'. Press Run (F5).", StatusKind.Ok);
     }
 
@@ -1475,6 +1496,7 @@ public partial class MainViewModel : ObservableObject
         HasLoaded = false;
         CanCountExactly = false;
         _report = null;
+        UpdateLiveTitle();
         _reportClasses.Clear();
         IsOffline = false;
         OfflineSource = "";
@@ -1532,7 +1554,12 @@ public partial class MainViewModel : ObservableObject
     // ---- Query ----
 
     /// <summary>The Query tab's editor and its own collection picker.</summary>
-    public QueryEditorViewModel QueryEditor { get; private set; }
+    private QueryEditorViewModel? _editor;
+    public QueryEditorViewModel QueryEditor
+    {
+        get => Shell._editor!;
+        private set => _editor = value;
+    }
 
     /// <summary>The statement Run sends and Save stores: the editor's text, as it is.</summary>
     private string CurrentStatement => QueryEditor.Statement;
@@ -1702,9 +1729,9 @@ public partial class MainViewModel : ObservableObject
         // Start on the first bucket; its scopes then load and the first one is picked too. Done
         // after the connect has finished, because a selection made while it is still running
         // would find the window busy and load nothing.
-        else if (selectDefaults && SelectedBucket is null && Buckets.Count > 0)
+        else if (selectDefaults && SchemaSession.SelectedBucket is null && Buckets.Count > 0)
         {
-            SelectedBucket = Buckets[0];
+            SchemaSession.SelectedBucket = Buckets[0];
             // The Query tab starts on the same default, then goes its own way.
             if (SqlText.FirstKeyspace(CurrentStatement) is { } path && Buckets.Contains(path.Bucket))
                 await QueryEditor.Picker.SelectAsync(path.Bucket, path.Scope, path.Collection);
@@ -1919,6 +1946,7 @@ public partial class MainViewModel : ObservableObject
 
     private void Report(string message, StatusKind level)
     {
+        _owner?.Report(message, level);
         Status = message;
         StatusLevel = level;
     }
@@ -1972,9 +2000,10 @@ public partial class MainViewModel : ObservableObject
 
     private void ResetHierarchy()
     {
+        foreach (var tool in LiveTools()) tool.ResetHierarchy();
         ResetDocumentExplorer();
         ClearLoaded();
-        Buckets.Clear();
+        if (_owner == null) Buckets.Clear();
         Scopes.Clear();
         Collections.Clear();
         Classes.Clear();
@@ -2000,7 +2029,8 @@ public partial class MainViewModel : ObservableObject
         string busyMessage, Func<CancellationToken, Task> action, bool cancellable, bool showImmediately = false)
     {
         if (IsBusy) return;
-        IsBusy = true;
+        Shell.ActivityOwner = this;
+        Shell.IsBusy = true;
         Report(busyMessage, StatusKind.Busy);
 
         _activityCts = new CancellationTokenSource();
@@ -2028,7 +2058,7 @@ public partial class MainViewModel : ObservableObject
             await action(ct);
 
             // An action that said nothing about how it went reports success on its behalf.
-            if (StatusLevel == StatusKind.Busy) StatusLevel = StatusKind.Ok;
+            if (StatusLevel == StatusKind.Busy) Report(Status, StatusKind.Ok);
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
@@ -2052,7 +2082,8 @@ public partial class MainViewModel : ObservableObject
             ActivityPercent = null;
             _activityCts?.Dispose();
             _activityCts = null;
-            IsBusy = false;
+            Shell.IsBusy = false;
+            Shell.ActivityOwner = null;
         }
     }
 }

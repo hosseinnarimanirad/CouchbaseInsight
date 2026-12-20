@@ -288,10 +288,8 @@ public partial class MainViewModel
             if (IsOffline) ClearLoaded();
             SelectedScope = targetScope;
             SelectedCollection = result.Collection;
-            QueryEditor.Picker.SelectedBucket ??= bucket;
+            Shell.QueryEditor.Picker.SelectedBucket ??= bucket;
         }
-
-        SelectedTabIndex = SchemaExplorerTab;
     }
 
     private void ReportMissingCatalogResult(CatalogResult result) =>

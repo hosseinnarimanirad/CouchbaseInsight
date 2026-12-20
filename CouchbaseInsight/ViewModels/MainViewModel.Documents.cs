@@ -11,6 +11,7 @@ namespace CouchbaseInsight.ViewModels;
 
 public partial class MainViewModel
 {
+    [ObservableProperty] private int _documentViewIndex;
     private const int DocumentPageSize = 50;
     private readonly Stack<string?> _previousDocumentPages = new();
     private string? _documentPageStart;
@@ -30,7 +31,7 @@ public partial class MainViewModel
     private bool CanLoadDocumentCollections() => IsConnected && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanLoadDocumentCollections))]
-    private Task LoadDocumentCollectionsAsync() => RunGuarded("Loading collections…", async () =>
+    private Task LoadDocumentCollectionsAsync() => _owner?.LoadDocumentCollectionsAsync() ?? RunGuarded("Loading collections…", async () =>
         await LoadDocumentCollectionsAsync(await _couchbase.GetBucketsAsync()));
 
     private async Task LoadDocumentCollectionsAsync(IReadOnlyList<string> buckets)
@@ -73,6 +74,7 @@ public partial class MainViewModel
 
     partial void OnSelectedDocumentCollectionChanged(DocumentCollection? value)
     {
+        UpdateLiveTitle();
         ResetDocumentPage();
         DocumentKey = "";
         DocumentListSummary = value is null
@@ -97,8 +99,21 @@ public partial class MainViewModel
         };
 
     partial void OnDocumentKeyChanged(string value) => FindDocumentCommand.NotifyCanExecuteChanged();
-    partial void OnIsBusyChanged(bool value) => UpdateDocumentCommands();
-    partial void OnAllowWritesChanged(bool value) => UpdateDocumentCommands();
+    partial void OnIsBusyChanged(bool value)
+    {
+        UpdateDocumentCommands();
+        foreach (var tool in LiveTools())
+        {
+            tool.IsBusy = value;
+            tool._liveTab!.Running = value && ActivityOwner == tool;
+        }
+    }
+    partial void OnAllowWritesChanged(bool value)
+    {
+        UpdateDocumentCommands();
+        if (_owner != null) _owner.AllowWrites = value;
+        else foreach (var tool in LiveTools()) tool.AllowWrites = value;
+    }
 
     private void ResetDocumentExplorer()
     {

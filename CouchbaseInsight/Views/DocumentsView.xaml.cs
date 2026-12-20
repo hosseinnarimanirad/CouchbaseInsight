@@ -35,7 +35,7 @@ public partial class DocumentsView : UserControl
     {
         var open = CollectionPanel.Visibility != Visibility.Visible;
         if (open && ActualWidth < 850 && DataContext is ViewModels.MainViewModel vm)
-            vm.ExplorerVisible = false;
+            vm.Shell.ExplorerVisible = false;
         SetBrowser(open);
     }
 

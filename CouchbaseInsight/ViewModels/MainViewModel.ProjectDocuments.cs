@@ -219,14 +219,14 @@ public partial class MainViewModel
             return;
         }
 
-        await RunGuarded("Opening document…", async () =>
+        var target = OpenLiveTab(DocumentsTab);
+        await target.RunGuarded("Opening document…", async () =>
         {
             // Select while busy so the Documents tab skips its automatic SQL++ browse.
-            SelectedDocumentCollection = match.Collection;
-            ResetDocumentPage();
-            DocumentKey = match.Key;
-            SelectedTabIndex = DocumentsTab;
-            await FindSelectedDocumentAsync();
+            target.SelectedDocumentCollection = match.Collection;
+            target.ResetDocumentPage();
+            target.DocumentKey = match.Key;
+            await target.FindSelectedDocumentAsync();
         });
     }
 }

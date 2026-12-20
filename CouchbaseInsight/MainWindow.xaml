@@ -502,7 +502,11 @@
                           VerticalAlignment="Stretch" ResizeDirection="Columns" />
             <DockPanel Grid.Column="3">
                 <DockPanel DockPanel.Dock="Top" Background="{DynamicResource Brush.SurfaceAlt}" MinHeight="38" IsEnabled="{Binding CanChangePage}">
-                    <Button DockPanel.Dock="Right" Content="+ New" Style="{StaticResource Button.Small}" Margin="6,0"
+                    <Button DockPanel.Dock="Right" Content="+ Docs" Style="{StaticResource Button.Small}"
+                            Command="{Binding NewLiveTabCommand}" CommandParameter="2" ToolTip="New live Documents tab" />
+                    <Button DockPanel.Dock="Right" Content="+ Schema" Style="{StaticResource Button.Small}"
+                            Command="{Binding NewLiveTabCommand}" CommandParameter="1" ToolTip="New live Schema tab" />
+                    <Button DockPanel.Dock="Right" Content="+ Query" Style="{StaticResource Button.Small}" Margin="6,0"
                             Command="{Binding NewQueryCommand}" ToolTip="New query tab (Ctrl+T)" />
                     <ListBox x:Name="PageStrip" ItemsSource="{Binding Tabs}" SelectedItem="{Binding CurrentTab, Mode=OneWay}"
                              SelectionChanged="PageStrip_Changed" BorderThickness="0" Background="Transparent"
@@ -516,7 +520,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="{StaticResource Font.Icons}" Text="{Binding Glyph}" VerticalAlignment="Center"
                                                Margin="0,0,7,0" Foreground="{DynamicResource Brush.Info}" />
-                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" MaxWidth="156" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" MaxWidth="156" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
                                     <TextBlock Text="  Running…" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Info}"
                                                Visibility="{Binding Running, Converter={StaticResource BoolVis}}" />
                                     <Button Content="&#xE711;" CommandParameter="{Binding}" Width="23" Height="23" MinHeight="0"
@@ -833,7 +837,7 @@
                         </Grid>
                     </TabItem>
                     <!-- ===================== Schema explorer ==================== -->
-                    <TabItem Header="Schema explorer" Tag="&#xE8FD;">
+                    <TabItem DataContext="{Binding SchemaSession}" Header="Schema explorer" Tag="&#xE8FD;">
                         <DockPanel>
                         <!-- Keyspace picker: the Schema explorer's own path down to the documents being read, and what to do with them.
                              Row 1 is the path and the actions; row 2 is how much of it is read and how big it is;
@@ -842,6 +846,15 @@
                                 Margin="0,0,0,6">
                             <StackPanel>
                             <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                                <Setter Property="IsEnabled" Value="False" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" MinWidth="120" />
                                     <ColumnDefinition Width="Auto" />
@@ -906,7 +919,7 @@
                                         Style="{StaticResource Button.Secondary}"
                                         Command="{Binding OpenExportFileCommand}"
                                         ToolTip="Show a saved export (or an unfinished export's checkpoint) in the Schema explorer, without querying the cluster." />
-                                <Button Content="Open schema tab" Margin="6,0,0,0" Command="{Binding PinSchemaCommand}"
+                                <Button Content="Snapshot" Margin="6,0,0,0" Command="{Binding PinSchemaCommand}"
                                         Visibility="{Binding HasLoaded, Converter={StaticResource BoolVis}}"
                                         ToolTip="Keep this schema report in a separate read-only tab" />
                             </WrapPanel>
@@ -1407,7 +1420,7 @@
                         </DockPanel>
                     </TabItem>
 
-                    <TabItem Header="Documents" Tag="&#xE8A5;">
+                    <TabItem DataContext="{Binding DocumentsSession}" Header="Documents" Tag="&#xE8A5;">
                         <v:DocumentsView x:Name="Documents" Fields="{Binding DocumentFields}" HasBodyColumn="{Binding HasNonObjectDocuments}" />
                     </TabItem>
                     <TabItem x:Name="ProjectCatalogTab" Header="Project catalog" Tag="&#xE8B7;">
@@ -1733,8 +1746,8 @@
         <!-- ===================== Loading overlay ======================= -->
         <!-- While a load runs for more than a moment, the window below the title bar is dimmed and
              takes no clicks; this card says what is running, how far it is, and offers Cancel. -->
-        <Grid Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="100"
-              Visibility="{Binding IsActivityVisible, Converter={StaticResource BoolVis}}">
+        <Grid Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="100" DataContext="{Binding ActivityOwner}"
+              Visibility="{Binding IsActivityVisible, FallbackValue=Collapsed, Converter={StaticResource BoolVis}}">
             <Border Background="{DynamicResource Brush.Window}" Opacity="0.72" />
             <Border Style="{StaticResource Card}" Width="460" Padding="20,18"
                     HorizontalAlignment="Center" VerticalAlignment="Center">

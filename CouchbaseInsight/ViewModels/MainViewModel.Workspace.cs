@@ -78,7 +78,7 @@ public partial class MainViewModel
         Layout.Section = SelectedTabIndex == SnapshotTab ? QueryTab : SelectedTabIndex;
         Layout.Tools = Tabs.Where(t => t.Section is >= 1 and <= 4).Select(t => t.Section).ToArray();
         Layout.Docked = true;
-        Layout.Detail = DetailTabIndex;
+        Layout.Detail = SchemaSession.DetailTabIndex;
         Layout.Details = DetailsVisible;
         Layout.Builder = BuilderVisible;
         Layout.Inspector = InspectorVisible;

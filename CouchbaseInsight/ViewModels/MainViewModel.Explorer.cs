@@ -18,9 +18,22 @@ public partial class MainViewModel
         if (value) RefreshExplorer();
     }
 
-    partial void OnConnectionSummaryChanged(string value) => RefreshExplorer();
+    partial void OnConnectionSummaryChanged(string value)
+    {
+        foreach (var tool in LiveTools()) tool.ConnectionSummary = value;
+        RefreshExplorer();
+    }
     partial void OnExplorerFilterChanged(string value) => RefreshExplorer();
-    partial void OnDocumentCollectionsChanged(IReadOnlyList<DocumentCollection> value) => RefreshExplorer();
+    partial void OnDocumentCollectionsChanged(IReadOnlyList<DocumentCollection> value)
+    {
+        foreach (var tool in LiveTools())
+        {
+            if (tool.SelectedDocumentCollection is { } selected && !value.Contains(selected))
+                tool.SelectedDocumentCollection = null;
+            tool.DocumentCollections = value;
+        }
+        RefreshExplorer();
+    }
 
     private void RefreshExplorer()
     {
@@ -66,7 +79,7 @@ public partial class MainViewModel
         if (!IsConnected) return;
         if (destination == ExplorerDestination.Schema)
         {
-            await NavigateSchemaAsync(node);
+            await OpenLiveTab(SchemaExplorerTab).NavigateSchemaAsync(node);
             return;
         }
         if (node.Bucket is null || node.Scope is null || node.Collection is null) return;
@@ -78,8 +91,7 @@ public partial class MainViewModel
         }
         if (destination == ExplorerDestination.Documents)
         {
-            SelectedTabIndex = DocumentsTab;
-            SelectedDocumentCollection = collection;
+            OpenLiveTab(DocumentsTab).SelectedDocumentCollection = collection;
         }
         else
         {

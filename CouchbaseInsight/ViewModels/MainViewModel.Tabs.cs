@@ -8,10 +8,12 @@ public partial class WorkspaceTab(int section, string title, string glyph) : Obs
 {
     public int Section { get; } = section;
     public string Glyph { get; } = glyph;
-    [ObservableProperty] private string _title = title;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Description))] private string _title = title;
     [ObservableProperty] private bool _running;
     public string? Json { get; init; }
-    public string? Source { get; init; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Description))] private string? _source;
+    public string Description => Source ?? Title;
+    internal MainViewModel? Session { get; set; }
 }
 
 public partial class MainViewModel
@@ -37,8 +39,15 @@ public partial class MainViewModel
     private void InitTabs()
     {
         foreach (var page in Pages) Tabs.Add(page);
-        foreach (var tool in _tools)
-            if (Layout.Tools?.Contains(tool.Section) == true) Tabs.Add(tool);
+        for (int section = 1; section <= 2; section++)
+            _tools[section - 1] = CreateLiveTab(section);
+        foreach (var section in Layout.Tools ?? [])
+        {
+            if (section is < 1 or > 4) continue;
+            var tool = _tools[section - 1];
+            if (!Tabs.Contains(tool)) Tabs.Add(tool);
+            else if (section <= 2) Tabs.Add(CreateLiveTab(section));
+        }
         RevealTab();
     }
 
@@ -63,6 +72,7 @@ public partial class MainViewModel
     public void SelectTab(WorkspaceTab tab)
     {
         if (!CanChangePage || !Tabs.Contains(tab)) return;
+        if (tab.Session != null) SetLiveTab(tab);
         if (tab is QueryPage page) ActivatePage(page);
         if (tab.Section == SnapshotTab) _snapshot = tab;
         if (SelectedTabIndex == tab.Section) RevealTab();
@@ -82,6 +92,24 @@ public partial class MainViewModel
             return;
         }
 
+        if (tab.Session is { } session)
+        {
+            if (ActivityOwner == session)
+            {
+                Report("Wait for this tab to finish or cancel its operation before closing.", StatusKind.Busy);
+                return;
+            }
+            session.CancelDistinctValues();
+            session._summaryCts?.Cancel();
+            session._previewCts?.Cancel();
+            if (_tools[tab.Section - 1] == tab)
+            {
+                var next = Tabs.LastOrDefault(t => t != tab && t.Section == tab.Section);
+                if (tab == CurrentTab && next == null) SelectTab(ActivePage);
+                SetLiveTab(next ?? CreateLiveTab(tab.Section));
+                if (SelectedTabIndex == tab.Section) RevealTab();
+            }
+        }
         if (tab == CurrentTab) SelectTab(ActivePage);
         Tabs.Remove(tab);
         if (_snapshot == tab) _snapshot = null;
@@ -99,7 +127,7 @@ public partial class MainViewModel
     private void PinDocument()
     {
         if (SelectedDocument is { } doc)
-            OpenSnapshot(doc.Key, $"{ConnectionSummary} / {SelectedDocumentCollection?.Path} / {doc.Key}",
+            Shell.OpenSnapshot(doc.Key, $"{ConnectionSummary} / {SelectedDocumentCollection?.Path} / {doc.Key}",
                 SelectedDocumentJson, "\uE8A5");
     }
 
@@ -108,7 +136,7 @@ public partial class MainViewModel
     {
         if (_report == null) return;
         var path = ShownKeyspace();
-        OpenSnapshot($"Schema · {ShownKeyspaceParts()?.Collection ?? "Report"}", path, PrettyJson(_report), "\uE8FD");
+        Shell.OpenSnapshot($"Schema · {ShownKeyspaceParts()?.Collection ?? "Report"}", path, PrettyJson(_report), "\uE8FD");
     }
 
     [RelayCommand]
