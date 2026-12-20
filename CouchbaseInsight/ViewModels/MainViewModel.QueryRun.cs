@@ -21,6 +21,7 @@ public partial class MainViewModel
     [NotifyCanExecuteChangedFor(nameof(RunQueryCommand))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmWriteCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelWriteCommand))]
+    [NotifyPropertyChangedFor(nameof(CanChangePage))]
     private bool _isWriteConfirmVisible;
 
     /// <summary>The statement the confirm card is asking about, exactly as it will be sent.</summary>
@@ -39,7 +40,11 @@ public partial class MainViewModel
 
     partial void OnIsConnectedChanged(bool value)
     {
+        _session++;
+        OnPropertyChanged(nameof(IsPreviousResult));
+        OnPropertyChanged(nameof(PreviousResultMessage));
         AllowWrites = false;
+        RefreshExplorer();
         UpdateDocumentCommands();
     }
 

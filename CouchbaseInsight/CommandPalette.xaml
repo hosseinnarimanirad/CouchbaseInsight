@@ -1,0 +1,26 @@
+<Window x:Class="CouchbaseInsight.CommandPalette"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="530" Height="390" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Surface}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.Ui}" Title="Commands" ResizeMode="NoResize"
+        PreviewKeyDown="Palette_Key">
+    <DockPanel Margin="12">
+        <TextBox x:Name="Search" DockPanel.Dock="Top" Style="{StaticResource TextBox.Search}"
+                 Tag="Search commands or open queries…" TextChanged="Search_Changed"
+                 AutomationProperties.Name="Search commands" />
+        <TextBlock DockPanel.Dock="Bottom" Margin="4,10,0,0" Style="{StaticResource Text.Caption}"
+                   Text="↑ ↓   Select         Enter   Run         Esc   Dismiss" />
+        <ListBox x:Name="Results" Style="{StaticResource EntryList}" Margin="0,10,0,0"
+                 AutomationProperties.Name="Available commands">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel MouseLeftButtonUp="Choose_Click" Background="Transparent" Margin="4">
+                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Caption}" Text="{Binding Keys}" />
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>

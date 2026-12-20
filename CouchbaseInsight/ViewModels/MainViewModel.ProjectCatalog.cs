@@ -11,6 +11,7 @@ public sealed record CatalogResult(
     string Connection, string? Bucket = null, string? Scope = null, string? Collection = null,
     string? Field = null, string? Types = null)
 {
+    public bool Live { get; init; }
     public string Kind => Field is not null ? "Field" : Collection is not null ? "Collection" :
         Scope is not null ? "Scope" : Bucket is not null ? "Bucket" : "Connection";
 
@@ -79,6 +80,7 @@ public partial class MainViewModel
             (unavailable > 0 ? $"{unavailable} without a usable index or KV sampling · " : "") +
             $"Last refresh {indexed.Max(connection => connection.RefreshedAt).ToLocalTime():g}";
         FilterCatalog();
+        RefreshExplorer();
         RefreshCatalogCommand.NotifyCanExecuteChanged();
     }
 
@@ -246,22 +248,11 @@ public partial class MainViewModel
     private bool CanOpenCatalogResult() => !IsBusy && SelectedCatalogResult is not null;
 
     [RelayCommand(CanExecute = nameof(CanOpenCatalogResult))]
-    private async Task OpenCatalogResultAsync()
+    private Task OpenCatalogResultAsync() => SelectedCatalogResult is { } node
+        ? NavigateAsync(node, ExplorerDestination.Schema) : Task.CompletedTask;
+
+    private async Task NavigateSchemaAsync(CatalogResult result)
     {
-        if (SelectedCatalogResult is not { } result ||
-            SavedConnections.FirstOrDefault(profile => profile.Name == result.Connection) is not { } profile)
-            return;
-
-        if (SelectedConnection == profile)
-            LoadConnectionProfile(profile);
-        else
-            SelectedConnection = profile;
-        var settings = profile.ToSettings();
-        if (!IsConnected || !SameConnection(_activeSettings, settings) ||
-            (result.Bucket is not null && !Buckets.Contains(result.Bucket)))
-            await ConnectToAsync(settings, selectDefaults: result.Bucket is null);
-        if (!IsConnected) return;
-
         if (result.Bucket is { } bucket)
         {
             if (!Buckets.Contains(bucket))

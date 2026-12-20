@@ -136,8 +136,45 @@ case or was seen as more than one type. The headline numbers — fields, require
 read — are pills in the pane header. Clicking a field lists its most frequent values with counts.
 
 
-**Query.** One SQL++ editor holds the whole statement, and it is exactly what Run sends and Save
-stores. Two rows above it only write into it, at the caret:
+## Workspace shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+Shift+P | Search commands and open tabs. Use the arrow keys, Enter and Escape. |
+| Ctrl+Shift+E | Toggle the database explorer from any section. |
+| Ctrl+B | Collapse or reopen the Query, Schema and Documents navigators together. In Project catalog and Find by ID this toggles Explorer. |
+| Ctrl+T / Ctrl+W | Create a query tab / close the active query tab. |
+| Ctrl+H | Open this project's session history. |
+| Ctrl+S | Save the current query. |
+| F5 / Ctrl+Enter | Run the current statement. |
+
+**Explorer.** Live shows the active cluster's collections. Saved connections show their cached
+catalog paths. Filter by name or by a path containing a slash. In Explorer, double-click a
+collection or press Enter to prepare a limited SELECT in a new tab. Right-click a collection
+in Explorer, Project catalog or Documents to browse it, inspect its schema or prepare a query.
+Opening a cached path can connect to its saved profile. Browsing documents reads the first page.
+
+**Tabs.** Each query keeps its own text, undo history, caret, builder, result and selected row.
+You can edit another tab while a query runs. One execution runs at a time and Cancel applies
+to the tab marked Running. Switching tabs can select the saved profile that owns the query.
+The connected cluster shown in the title bar remains the execution target.
+
+**History.** The 30 most recent runs stay in memory until cleared, project switch or exit.
+Open restores a statement and its result in a new tab without execution. Snapshots are kept
+for results up to 2,000 rows and 250,000 JSON characters. Larger results remain available
+in their original tabs. Run again uses the existing write checks. After reconnecting, it opens
+the statement for review and requires a separate Run.
+
+**Restoring the workspace.** On normal close or project switch, workspace.json in the project
+directory records saved query IDs, active section and tab, caret offsets, pane sizes and view
+preferences. Unsaved changes prompt for a decision. Discarded drafts reopen as blank tabs.
+Results, history, credentials and write permissions are excluded. Startup does not reconnect.
+
+## Query editor
+
+Run and Save use the entire SQL++ statement in the active tab. **Builder** reveals two rows
+that insert text at the caret.
+
 - **The Query tab's own picker** (bucket › scope › collection, starting on the same default as the
   Schema explorer's after a connect, then independent). *Paste collection* inserts its
   `` `bucket`.`scope`.`collection` ``; picking a collection also lists its fields, from a sample of
@@ -152,8 +189,9 @@ stores. Two rows above it only write into it, at the caret:
 *New* starts `SELECT META(c).id, c.* FROM <picked collection> AS c WHERE ` with the caret at the
 end; left untouched it does not count as unsaved work. *Open in Query tab* (Schema explorer) puts a
 by-key statement in the editor and points the Query picker at the same collection. The editor and
-the JSON result pane are both syntax-highlighted. **Details** toggles the name, folder, tags and
-file actions without changing the statement. **Table** shows the fields across returned rows.
+the JSON result pane are both syntax-highlighted. **Details** toggles the name, folder and tags.
+**Actions** contains Duplicate, Save as new, import, export and deletion. **Table** shows the
+fields across returned rows. Enable **Inspect** to see the selected row's JSON beside the table.
 Results wider than 128 fields show the complete JSON in a single column. **JSON** shows the
 entire result, including nested values. Switching views never reruns a statement. Ctrl+F in the
 table opens JSON search. Copy always copies the complete JSON. Every object and array
@@ -169,7 +207,7 @@ Clicking a query opens it in the editor. The row above the editor names it: *Nam
 (`fixes/otp`; `/` separates levels) and *Tags* (comma-separated). **Save** (Ctrl+S) writes the
 query back under the same identity, so changing its name or folder and saving renames or moves it;
 *Save as new* makes a copy, adding "(2)" when the name is taken. A `•` after the title marks unsaved
-edits, and opening another query, *New*, or closing the window asks before they are lost.
+edits. Opening another query keeps the old tab available. Closing a dirty tab asks before discarding changes.
 *Import…* adds the queries of an exported file to the current connection (a name already used in
 its folder gets "(2)"); *Export…* saves the queries the list shows, all of them or those the filter
 matches. Deleting a connection deletes its saved queries too, after offering to export them.

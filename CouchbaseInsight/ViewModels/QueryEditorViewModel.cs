@@ -126,9 +126,10 @@ public partial class QueryEditorViewModel : ObservableObject
     }
 
     /// <summary>A new query on the picked collection, with the caret after WHERE.</summary>
-    public void StartNew()
+    public void StartNew(string? keyspace = null)
     {
-        var from = Picker.Keyspace.Length > 0 ? Picker.Keyspace : "`bucket`.`scope`.`collection`";
+        keyspace ??= Picker.Keyspace;
+        var from = keyspace.Length > 0 ? keyspace : "`bucket`.`scope`.`collection`";
         _template = $"SELECT META(c).id, c.*\nFROM {from} AS c\nWHERE ";
         Statement = _template;
         CaretOffset = Statement.Length;

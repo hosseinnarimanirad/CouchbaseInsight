@@ -35,12 +35,12 @@
             </Style>
         </Grid.Style>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="280" MinWidth="190" />
+            <ColumnDefinition x:Name="CollectionWidth" Width="280" MinWidth="190" />
             <ColumnDefinition Width="6" />
             <ColumnDefinition Width="*" MinWidth="570" />
         </Grid.ColumnDefinitions>
 
-        <Border Style="{StaticResource Card.Flush}">
+        <Border x:Name="CollectionPanel" Style="{StaticResource Card.Flush}">
             <DockPanel>
                 <Border DockPanel.Dock="Top" Style="{StaticResource CardHeader}">
                     <DockPanel>
@@ -83,6 +83,8 @@
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource EntryItem}">
                                 <Setter Property="Margin" Value="29,0,0,1" />
                                 <Setter Property="ToolTip" Value="{Binding Path}" />
+                                <Setter Property="ContextMenu"><Setter.Value><ContextMenu /></Setter.Value></Setter>
+                                <EventSetter Event="ContextMenuOpening" Handler="Collection_Menu" />
                             </Style>
                         </ListBox.ItemContainerStyle>
                     </ListBox>
@@ -92,7 +94,7 @@
             </DockPanel>
         </Border>
 
-        <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" />
+        <GridSplitter x:Name="CollectionSplitter" Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch" />
 
         <DockPanel Grid.Column="2">
             <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,10">
@@ -175,7 +177,7 @@
                     <Border Style="{StaticResource Card.Flush}">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="205" MinWidth="100" />
+                                <ColumnDefinition x:Name="KeyWidth" Width="205" MinWidth="100" />
                                 <ColumnDefinition Width="6" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>

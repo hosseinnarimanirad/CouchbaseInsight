@@ -74,7 +74,7 @@ public partial class MainWindow
         if (project.Id == Guid.Empty) return;
         var answer = MessageBox.Show(this,
             $"Permanently delete '{project.Name}' from this computer?\n\n" +
-            (current.IsQueryDirty ? "Your unsaved query edits will also be lost.\n\n" : "") +
+            (current.HasUnsavedPages ? "Your unsaved query edits will also be lost.\n\n" : "") +
             "This removes its saved connections, passwords, queries, catalog, and all files in its project folder. " +
             "Documents on Couchbase servers are unaffected.",
             "Delete project", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
@@ -190,6 +190,7 @@ public partial class MainWindow
             if (current.IsBusy || (!discardConfirmed && !current.ConfirmClose())) return;
 
             IsEnabled = false;
+            if (!discardConfirmed) CaptureLayout(current);
             var next = _createWorkspace(project);
             if (current.IsConnected) await current.DisconnectProjectAsync();
 

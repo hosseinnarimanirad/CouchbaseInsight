@@ -14,6 +14,13 @@ public partial class DocumentsView : UserControl
         nameof(HasBodyColumn), typeof(bool), typeof(DocumentsView),
         new PropertyMetadata(false, OnColumnsChanged));
 
+    private void Collection_Menu(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is ListBoxItem { DataContext: DocumentCollection c } item &&
+            Window.GetWindow(this) is MainWindow window)
+            window.ShowPathMenu(item, new ViewModels.CatalogResult("Live", c.Bucket, c.Scope, c.Name) { Live = true }, e);
+    }
+
     public DocumentsView() => InitializeComponent();
 
     public IReadOnlyList<string>? Fields

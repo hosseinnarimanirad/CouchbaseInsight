@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         if (_changingProject || (DataContext is MainViewModel vm && !vm.ConfirmClose()))
             e.Cancel = true;
         base.OnClosing(e);
+        if (!e.Cancel && DataContext is MainViewModel current) CaptureLayout(current);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -72,6 +73,7 @@ public partial class MainWindow : Window
         if (e.OldValue is MainViewModel previous) previous.PropertyChanged -= OnViewModelPropertyChanged;
         if (e.NewValue is MainViewModel current)
         {
+            RestoreLayout(current);
             SetPasswordBox(current.Password);
             current.PropertyChanged += OnViewModelPropertyChanged;
         }

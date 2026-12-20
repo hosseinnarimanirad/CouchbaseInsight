@@ -112,6 +112,8 @@ public partial class MainViewModel
 
     private void OnQueryEditStateChanged()
     {
+        var title = string.IsNullOrWhiteSpace(QueryName) ? _page.Placeholder : QueryName;
+        _page.Title = title + (IsQueryDirty ? "  •" : "");
         OnPropertyChanged(nameof(IsQueryDirty));
         OnPropertyChanged(nameof(OpenQueryTitle));
         OnPropertyChanged(nameof(IsCurrentQueryWrite));
@@ -160,16 +162,21 @@ public partial class MainViewModel
 
     partial void OnSelectedSavedQueryChanged(SavedQuery? oldValue, SavedQuery? newValue)
     {
-        if (_settingQuerySelection || newValue is null || newValue.Id == _openQuery?.Id)
+        if (_settingQuerySelection || _changingPage || newValue is null || newValue.Id == _openQuery?.Id)
             return;
 
-        if (!ConfirmLeavingOpenQuery())
+        if (!CanChangePage)
         {
-            // Put the selection back once the list has finished processing this click.
             Application.Current.Dispatcher.BeginInvoke(() => SelectSavedQuerySilently(oldValue));
             return;
         }
-
+        if (Pages.FirstOrDefault(p => p != _page && p.Saved?.Id == newValue.Id) is { } existing)
+        {
+            ActivatePage(existing);
+            return;
+        }
+        if (_page.Running || _openQuery is not null || IsQueryDirty || QueryResult.Length != 0) AddPage();
+        SelectSavedQuerySilently(newValue);
         OpenSavedQuery(newValue);
     }
 
@@ -204,23 +211,21 @@ public partial class MainViewModel
         };
     }
 
-    /// <summary>For the window's Closing: false keeps the window open (the user cancelled, or a save failed).</summary>
-    public bool ConfirmClose() => ConfirmLeavingOpenQuery();
-
-    // ---- Commands ----
-
-    [RelayCommand(CanExecute = nameof(HasQueryOwner))]
+    [RelayCommand]
     private void NewQuery()
     {
-        if (!ConfirmLeavingOpenQuery()) return;
-
-        _openQuery = null;
-        QueryName = "";
-        QueryTags = "";
-        // Keep the folder: a new query usually goes next to the one just worked on.
-        QueryEditor.StartNew();
-        SelectSavedQuerySilently(null);
-        OnQueryEditStateChanged();
+        if (!CanChangePage) return;
+        ExplorerVisible = false;
+        var folder = QueryFolder;
+        var picker = QueryEditor.Picker;
+        AddPage();
+        QueryFolder = folder;
+        QueryEditor.StartNew(picker.Keyspace);
+        if (picker.SelectedBucket is { } bucket && picker.SelectedScope is { } scope &&
+            picker.SelectedCollection is { } collection)
+            _ = QueryEditor.Picker.SelectAsync(bucket, scope.Name, collection);
+        else QueryEditor.Picker.SelectedBucket = picker.SelectedBucket;
+        SelectedTabIndex = QueryTab;
     }
 
     /// <summary>
@@ -234,7 +239,12 @@ public partial class MainViewModel
         if (_queryStore is null || QueryOwner is not { } owner || _openQuery is null) return;
 
         var name = string.IsNullOrWhiteSpace(QueryName) ? _openQuery.Name : QueryName;
-        _openQuery = null;
+        if (!CanChangePage) return;
+        var (text, folder, tags) = (CurrentStatement, QueryFolder, QueryTags);
+        AddPage();
+        QueryEditor.Load(text);
+        QueryFolder = folder;
+        QueryTags = tags;
         QueryName = _queryStore.UniqueName(owner, QueryFolder, name);
         SelectSavedQuerySilently(null);
         OnQueryEditStateChanged();
@@ -264,6 +274,7 @@ public partial class MainViewModel
         var name = QueryName.Trim();
         if (name.Length == 0)
         {
+            DetailsVisible = true;
             Report("Open Details and enter a query name, then save.", StatusKind.Error);
             return false;
         }

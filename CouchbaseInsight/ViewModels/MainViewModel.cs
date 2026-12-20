@@ -41,6 +41,7 @@ public partial class MainViewModel : ObservableObject
         _projectDirectory = projectDirectory;
         QueryEditor = new QueryEditorViewModel(couchbase, Buckets, Report);
         QueryEditor.PropertyChanged += OnQueryEditorChanged;
+        Pages.Add(_page = new QueryPage(QueryEditor, ++_nextPage));
         // Before a connection is selected below: selecting one lists its saved queries.
         InitSavedQueries(queryStore);
 
@@ -62,6 +63,7 @@ public partial class MainViewModel : ObservableObject
         // saved, the fields stay blank and external-network defaults to false.
         if (SavedConnections.Count > 0)
             SelectedConnection = SavedConnections[0];
+        RestorePages();
     }
 
     // ---- Saved connections ----
@@ -95,7 +97,10 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>The one-line "who am I talking to" for the title bar: host, plus how many more
     /// seeds were in the string, plus the bucket count once they are known.</summary>
-    [ObservableProperty] private string _connectionSummary = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPreviousResult))]
+    [NotifyPropertyChangedFor(nameof(PreviousResultMessage))]
+    private string _connectionSummary = "";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
@@ -1428,6 +1433,8 @@ public partial class MainViewModel : ObservableObject
     /// Query picker follows the statement's collection (see QueryEditorViewModel.Load).</summary>
     private void OpenInQuery(string key)
     {
+        if (!CanChangePage) return;
+        AddPage();
         QueryEditor.Load($"SELECT META(c).id, c.*\nFROM {ShownKeyspace()} AS c\nUSE KEYS {JsonSerializer.Serialize(key)}");
         SelectedTabIndex = QueryTab;
         Report($"Query tab: document '{key}'. Press Run (F5).", StatusKind.Ok);
@@ -1524,7 +1531,7 @@ public partial class MainViewModel : ObservableObject
     // ---- Query ----
 
     /// <summary>The Query tab's editor and its own collection picker.</summary>
-    public QueryEditorViewModel QueryEditor { get; }
+    public QueryEditorViewModel QueryEditor { get; private set; }
 
     /// <summary>The statement Run sends and Save stores: the editor's text, as it is.</summary>
     private string CurrentStatement => QueryEditor.Statement;
@@ -1547,7 +1554,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _resultHint = "Run a query to see its rows here. Ctrl+F searches JSON.";
     private string? _executedStatement;
 
-    public bool IsPreviousResult => _executedStatement != null && _executedStatement != CurrentStatement;
+    public bool IsPreviousResult => _executedStatement != null &&
+        (_executedStatement != CurrentStatement || ResultTarget != ConnectionSummary || _resultSession != _session);
+
+    public string PreviousResultMessage => ResultTarget != ConnectionSummary || _resultSession != _session
+        ? $"Previous result from {ResultTarget} · The connection has changed."
+        : "Previous result · The statement has changed.";
 
     [ObservableProperty] private int _queryRowCount = -1;
 
@@ -1570,6 +1582,8 @@ public partial class MainViewModel : ObservableObject
     // Switching the saved-connection dropdown loads its values into the editable fields.
     partial void OnSelectedConnectionChanged(ConnectionProfile? value)
     {
+        if (!_changingPage && _openQuery is not null && _openQuery.Connection != value?.Name && CanChangePage)
+            AddPage();
         ReloadSavedQueries();
         if (value is not null) LoadConnectionProfile(value);
     }
@@ -1691,7 +1705,9 @@ public partial class MainViewModel : ObservableObject
         {
             SelectedBucket = Buckets[0];
             // The Query tab starts on the same default, then goes its own way.
-            QueryEditor.Picker.SelectedBucket ??= Buckets[0];
+            if (SqlText.FirstKeyspace(CurrentStatement) is { } path && Buckets.Contains(path.Bucket))
+                await QueryEditor.Picker.SelectAsync(path.Bucket, path.Scope, path.Collection);
+            else QueryEditor.Picker.SelectedBucket ??= Buckets[0];
         }
     }
 
@@ -1741,25 +1757,23 @@ public partial class MainViewModel : ObservableObject
         IsBusy = true;
         IsQueryRunning = true;
         Report(readOnly ? "Running query…" : "Running write…", StatusKind.Busy);
+        var started = DateTime.Now;
+        var watch = Stopwatch.StartNew();
+        var runStatus = "Failed";
+        var page = _page;
+        page.Running = true;
         var preferTable = QueryRows.Count == 0 || ShowQueryTable;
-        QueryRows = [];
-        ShowQueryTable = false;
-        _executedStatement = null;
-        OnPropertyChanged(nameof(IsPreviousResult));
-        ResultHint = "Running…";
-        QueryResult = "";
-        QueryRowCount = -1;
-        QueryResultSummary = "";
+        var output = new QueryOutput(Hint: "Running…", Target: ConnectionSummary, Session: _session);
+        ApplyOutput(output);
         try
         {
             var outcome = await _couchbase.RunQueryAsync(statement, readOnly, ct);
-            QueryResult = outcome.Json;
-            QueryRows = outcome.Rows;
-            ShowQueryTable = preferTable && QueryRows.Count > 0;
-            _executedStatement = statement;
-            OnPropertyChanged(nameof(IsPreviousResult));
-            QueryRowCount = outcome.Count;
-            QueryResultSummary = DescribeOutcome(outcome, readOnly);
+            runStatus = DescribeOutcome(outcome, readOnly);
+            output = output with
+            {
+                Json = outcome.Json, Rows = outcome.Rows, Count = outcome.Count, Summary = runStatus,
+                Table = preferTable && outcome.Rows.Count > 0, Statement = statement, Hint = "No rows returned."
+            };
             Report(readOnly
                     ? $"Query complete — {outcome.Count} row(s)."
                     : $"Write complete — {outcome.MutationCount?.ToString("N0") ?? "?"} document(s) changed.",
@@ -1767,7 +1781,11 @@ public partial class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            ResultHint = readOnly ? "Query cancelled." : "Write cancelled locally. Check the cluster before retrying.";
+            runStatus = "Cancelled";
+            output = output with
+            {
+                Hint = readOnly ? "Query cancelled." : "Write cancelled locally. Check the cluster before retrying."
+            };
             // Cancelling only stops the wait here; a write the server already started can finish.
             Report(readOnly
                     ? "Query cancelled."
@@ -1776,14 +1794,23 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            QueryResult = $"// {ExceptionReport.Summarize(ex)}" + Environment.NewLine + Environment.NewLine +
-                          ExceptionReport.Describe(ex);
+            output = output with
+            {
+                Json = $"// {ExceptionReport.Summarize(ex)}" + Environment.NewLine + Environment.NewLine +
+                       ExceptionReport.Describe(ex),
+                Statement = statement
+            };
             Report(readOnly ? "Query failed." : "Write failed.", StatusKind.Error);
         }
         finally
         {
+            // The user can edit another tab while the cluster is working.
+            page.Running = false;
             IsQueryRunning = false;
             IsBusy = false;
+            if (page == _page) ApplyOutput(output);
+            else { page.Output = output; page.Row = 0; }
+            RememberRun(statement, started, watch, runStatus, output);
         }
     }
 
@@ -1956,7 +1983,7 @@ public partial class MainViewModel : ObservableObject
         SelectedCollection = null;
         SelectedClassEntry = null;
         ClassesCaption = "";
-        QueryEditor.Picker.Reset();
+        foreach (var page in Pages) page.Editor.Picker.Reset();
     }
 
     private Task RunGuarded(string busyMessage, Func<Task> action) =>
