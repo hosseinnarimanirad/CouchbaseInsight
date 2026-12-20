@@ -23,6 +23,7 @@ internal sealed class WorkspaceLayout
     public double Classes { get; set; } = 235;
     public double Collections { get; set; } = 280;
     public double Keys { get; set; } = 205;
+    public double VariablesShare { get; set; } = .3;
     public double Editor { get; set; } = .5;
     public double Schema { get; set; } = .67;
     public double Matches { get; set; } = .4;

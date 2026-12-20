@@ -563,33 +563,33 @@
                                 <RowDefinition x:Name="EditorHeight" Height="*">
                                     <RowDefinition.Style>
                                         <Style TargetType="RowDefinition">
-                                            <Setter Property="MinHeight" Value="150" />
+                                            <Setter Property="MinHeight" Value="114" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding BuilderVisible}" Value="True">
-                                                    <Setter Property="MinHeight" Value="234" />
+                                                    <Setter Property="MinHeight" Value="198" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding QueryEditor.VariablesVisible}" Value="True">
-                                                    <Setter Property="MinHeight" Value="292" />
+                                                    <Setter Property="MinHeight" Value="256" />
                                                 </DataTrigger>
                                                 <MultiDataTrigger>
                                                     <MultiDataTrigger.Conditions>
                                                         <Condition Binding="{Binding QueryEditor.VariablesVisible}" Value="True" />
                                                         <Condition Binding="{Binding DetailsVisible}" Value="True" />
                                                     </MultiDataTrigger.Conditions>
-                                                    <Setter Property="MinHeight" Value="330" />
+                                                    <Setter Property="MinHeight" Value="294" />
                                                 </MultiDataTrigger>
                                                 <MultiDataTrigger>
                                                     <MultiDataTrigger.Conditions>
                                                         <Condition Binding="{Binding QueryEditor.VariablesVisible}" Value="True" />
                                                         <Condition Binding="{Binding BuilderVisible}" Value="True" />
                                                     </MultiDataTrigger.Conditions>
-                                                    <Setter Property="MinHeight" Value="360" />
+                                                    <Setter Property="MinHeight" Value="324" />
                                                 </MultiDataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </RowDefinition.Style>
                                 </RowDefinition>
-                                <RowDefinition Height="6" />
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition x:Name="OutputHeight" Height="*" MinHeight="104" />
                             </Grid.RowDefinitions>
 
@@ -763,44 +763,64 @@
                                         </Grid>
 
                                         </StackPanel>
-                                        <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                                            <CheckBox Content="Variables" VerticalAlignment="Center" Margin="0,0,10,0"
-                                                      IsChecked="{Binding VariablesVisible}" ToolTip="Edit named SQL++ parameters as JSON" />
-                                            <DockPanel>
-                                                <DockPanel.Style>
-                                                    <Style TargetType="DockPanel">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition x:Name="StatementWidth" Width="7*" MinWidth="300" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition x:Name="VariablesWidth" Width="3*" MinWidth="230" MaxWidth="620" />
+                                            </Grid.ColumnDefinitions>
+                                            <GridSplitter x:Name="VariableSplitter" Grid.Column="1" Width="8" ResizeDirection="Columns"
+                                                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"
+                                                          AutomationProperties.Name="Resize variables" ToolTip="Drag to resize variables"
+                                                          Visibility="{Binding VariablesVisible, Converter={StaticResource BoolVis}}" />
+                                            <v:VariablesView Grid.Column="2" Visibility="{Binding VariablesVisible, Converter={StaticResource BoolVis}}" />
+                                            <Border Background="{DynamicResource Brush.Window}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Card.Flush}">
                                                         <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Suggestions.Count}" Value="0">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            <DataTrigger Binding="{Binding VariablesVisible}" Value="False">
+                                                                <Setter Property="Grid.ColumnSpan" Value="3" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </DockPanel.Style>
-                                                <Button Content="Extract" DockPanel.Dock="Right" Style="{StaticResource Button.Small}"
-                                                        Click="ExtractVariable_Click" ToolTip="Replace the suggested literal with a named parameter" />
-                                                <TextBox DockPanel.Dock="Right" Width="106" Margin="0,0,6,0" AutomationProperties.Name="Variable name"
-                                                         Text="{Binding VariableName, UpdateSourceTrigger=PropertyChanged}" />
-                                                <TextBlock DockPanel.Dock="Right" Text=" →  $" VerticalAlignment="Center" Margin="3,0" />
-                                                <TextBlock Text="Suggest" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                <ComboBox ItemsSource="{Binding Suggestions}" DisplayMemberPath="Label"
-                                                          SelectedItem="{Binding Suggestion}" AutomationProperties.Name="Suggested literal" />
-                                            </DockPanel>
-                                        </DockPanel>
-                                        <v:VariablesView DockPanel.Dock="Right" Width="268" Margin="6,0,0,0"
-                                                         Visibility="{Binding VariablesVisible, Converter={StaticResource BoolVis}}" />
-                                        <Border Style="{StaticResource Card.Flush}" Background="{DynamicResource Brush.Window}">
-                                            <v:QueryTextEditor x:Name="StatementEditor" Style="{StaticResource Editor}"
-                                                       Background="{DynamicResource Brush.Window}" AutomationProperties.Name="Query" FontSize="15" Padding="12,10"
-                                                       ShowLineNumbers="True" v:Editors.Syntax="N1ql" />
-                                        </Border>
+                                                </Border.Style>
+                                                <v:QueryTextEditor x:Name="StatementEditor" Style="{StaticResource Editor}"
+                                                           Background="{DynamicResource Brush.Window}" AutomationProperties.Name="Query" FontSize="15" Padding="12,10"
+                                                           ShowLineNumbers="True" v:Editors.Syntax="N1ql" />
+                                            </Border>
+                                        </Grid>
                                     </DockPanel>
                                 </DockPanel>
                             </Border>
 
-                            <!-- Drag to share the height between the editor and the result. -->
-                            <GridSplitter Grid.Row="1" Height="6" ResizeDirection="Rows"
-                                      HorizontalAlignment="Stretch"
-                                      VerticalAlignment="Stretch" />
+                            <Border Grid.Row="1" Margin="0,8,0,4" Style="{StaticResource Card}" Padding="12,3">
+                                <DockPanel DataContext="{Binding QueryEditor}">
+                                    <CheckBox Content="Variables" VerticalAlignment="Center" Margin="0,0,10,0"
+                                              IsChecked="{Binding VariablesVisible}" ToolTip="Edit named SQL++ parameters as JSON" />
+                                    <DockPanel>
+                                        <DockPanel.Style>
+                                            <Style TargetType="DockPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Suggestions.Count}" Value="0">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DockPanel.Style>
+                                        <Button Content="Extract" DockPanel.Dock="Right" Style="{StaticResource Button.Small}"
+                                                Click="ExtractVariable_Click" ToolTip="Replace the suggested literal with a named parameter" />
+                                        <TextBox DockPanel.Dock="Right" Width="106" Margin="0,0,6,0" AutomationProperties.Name="Variable name"
+                                                 Text="{Binding VariableName, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock DockPanel.Dock="Right" Text=" →  $" VerticalAlignment="Center" Margin="3,0" />
+                                        <TextBlock Text="Suggest" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <ComboBox ItemsSource="{Binding Suggestions}" DisplayMemberPath="Label"
+                                                  SelectedItem="{Binding Suggestion}" AutomationProperties.Name="Suggested literal" />
+                                    </DockPanel>
+                                </DockPanel>
+                            </Border>
+                            <GridSplitter x:Name="QuerySplitter" Grid.Row="1" Height="8" ResizeDirection="Rows"
+                                          HorizontalAlignment="Stretch" VerticalAlignment="Top" ResizeBehavior="PreviousAndNext"
+                                          AutomationProperties.Name="Resize query and results" ToolTip="Drag to resize query and results" />
 
                             <!-- Result -->
                             <Border Grid.Row="2" Style="{StaticResource Card.Flush}">

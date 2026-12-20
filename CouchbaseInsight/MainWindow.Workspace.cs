@@ -251,6 +251,7 @@ public partial class MainWindow
         state.ExplorerShare = Ratio(ExplorerHeight.Height, LibraryHeight.Height);
         state.Classes = ClassWidth.Width.Value;
         state.Collections = Documents.CollectionWidth.Width.Value > 0 ? Documents.CollectionWidth.Width.Value : Documents.BrowserWidth;
+        state.VariablesShare = Ratio(VariablesWidth.Width, StatementWidth.Width);
         state.Editor = Ratio(EditorHeight.Height, OutputHeight.Height);
         state.Schema = Ratio(ClassHeight.Height, DetailHeight.Height);
         state.Matches = Ratio(MatchHeight.Height, FindHeight.Height);
@@ -270,6 +271,8 @@ public partial class MainWindow
         ClassWidth.Width = new GridLength(Math.Clamp(state.Classes, 180, 250));
         Documents.SetBrowser(false);
         Documents.BrowserWidth = state.Collections;
+        VariablesWidth.Width = Star(state.VariablesShare);
+        StatementWidth.Width = Star(1 - state.VariablesShare);
         EditorHeight.Height = Star(state.Editor);
         OutputHeight.Height = Star(1 - state.Editor);
         ClassHeight.Height = Star(state.Schema);

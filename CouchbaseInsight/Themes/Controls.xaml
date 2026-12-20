@@ -1344,11 +1344,14 @@
                         <Border x:Name="Grip" Width="3" Height="34" CornerRadius="2"
                                 Background="{DynamicResource Brush.Border}"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Opacity="0" />
+                                Opacity="0.85" />
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Brush.Accent}" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Grip" Property="Opacity" Value="1" />
+                            <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Brush.Accent}" />
                         </Trigger>
                         <Trigger Property="IsDragging" Value="True">
                             <Setter TargetName="Grip" Property="Opacity" Value="1" />
