@@ -1601,7 +1601,41 @@ public partial class MainViewModel : ObservableObject
         ? $"Previous result from {ResultTarget} · The connection has changed."
         : "Previous result · The statement or variables have changed.";
 
-    [ObservableProperty] private int _queryRowCount = -1;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasQueryOutput))]
+    [NotifyCanExecuteChangedFor(nameof(ExportResultCommand))]
+    private int _queryRowCount = -1;
+
+    public bool HasQueryOutput => QueryRowCount >= 0;
+
+    private bool CanExportResult(string? format) =>
+        HasQueryOutput && (format == "json" || (format == "csv" && QueryRowCount > 0));
+
+    [RelayCommand(CanExecute = nameof(CanExportResult))]
+    private async Task ExportResultAsync(string format)
+    {
+        if (!CanExportResult(format)) return;
+        var rows = QueryRows;
+        var json = QueryResult;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = $"Export {rows.Count:N0} rows as {format.ToUpperInvariant()}",
+            FileName = $"query-result-{DateTime.Now:yyyyMMdd-HHmmss}.{format}",
+            DefaultExt = "." + format,
+            Filter = format == "csv" ? "CSV with headers (*.csv)|*.csv" : "JSON (*.json)|*.json"
+        };
+        if (dialog.ShowDialog(System.Windows.Application.Current.MainWindow) != true) return;
+        var path = dialog.FileName;
+        try
+        {
+            await Task.Run(() => QueryResultExport.Save(path, format, json, rows));
+            Report($"Exported {rows.Count:N0} rows to {path}", StatusKind.Ok);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Report($"Could not export query results. {ex.Message}", StatusKind.Error);
+        }
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CancelQueryCommand))]

@@ -202,14 +202,16 @@ public partial class MainViewModel
     {
         if (!IsQueryDirty) return true;
 
-        var answer = MessageBox.Show(
-            $"'{_openQuery?.Path ?? "Untitled query"}' has unsaved changes.\n\nSave them first?",
-            "Unsaved query", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-
-        return answer switch
+        var title = string.IsNullOrWhiteSpace(QueryName) ? "Untitled query" : QueryName.Trim();
+        var prompt = new UnsavedQueryWindow(_openQuery?.Path ?? title, CanSaveQuery())
         {
-            MessageBoxResult.Yes => CanSaveQuery() && StoreQuery(asNew: false),
-            MessageBoxResult.No => true,
+            Owner = Application.Current.MainWindow
+        };
+        prompt.ShowDialog();
+        return prompt.Choice switch
+        {
+            UnsavedQueryWindow.Decision.Save => CanSaveQuery() && StoreQuery(asNew: false),
+            UnsavedQueryWindow.Decision.Discard => true,
             _ => false
         };
     }

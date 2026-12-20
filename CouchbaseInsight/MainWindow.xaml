@@ -42,6 +42,17 @@
     </Window.InputBindings>
 
     <Window.Resources>
+        <!-- The stock disabled ListBox and TreeView templates paint system colours
+             over the workspace while the connection overlay is open. -->
+        <ControlTemplate x:Key="WorkspaceList" TargetType="ItemsControl">
+            <ScrollViewer x:Name="PART_ScrollViewer" Background="{TemplateBinding Background}"
+                          Padding="{TemplateBinding Padding}" Focusable="False"
+                          CanContentScroll="True"
+                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                <ItemsPresenter />
+            </ScrollViewer>
+        </ControlTemplate>
 
         <v:FolderLabelConverter x:Key="FolderLabel" />
 
@@ -338,7 +349,7 @@
                                     Style="{StaticResource Button.Small}" Visibility="{Binding Collection, Converter={StaticResource NotEmptyVis}}" />
                             <Button Content="Schema" Tag="Schema" Click="PathAction_Click" Style="{StaticResource Button.Small}" />
                         </WrapPanel>
-                        <TreeView x:Name="ExplorerTree" ItemsSource="{Binding ExplorerRoots}" Background="Transparent" BorderThickness="0" Padding="6"
+                        <TreeView Template="{StaticResource WorkspaceList}" x:Name="ExplorerTree" ItemsSource="{Binding ExplorerRoots}" Background="Transparent" BorderThickness="0" Padding="6"
                                   AutomationProperties.Name="Database explorer" VirtualizingPanel.IsVirtualizing="True"
                                   VirtualizingPanel.VirtualizationMode="Recycling">
                             <TreeView.Resources>
@@ -394,7 +405,7 @@
                         </Border>
 
                         <Grid>
-                            <ListBox Style="{StaticResource EntryList}" AutomationProperties.Name="Saved queries" PreviewMouseLeftButtonDown="OpenSaved_Click"
+                            <ListBox Style="{StaticResource EntryList}" Template="{StaticResource WorkspaceList}" AutomationProperties.Name="Saved queries" PreviewMouseLeftButtonDown="OpenSaved_Click"
                                      ItemsSource="{Binding SavedQueriesView}"
                                      SelectedItem="{Binding SelectedSavedQuery}"
                                      VirtualizingPanel.IsVirtualizingWhenGrouping="True">
@@ -471,7 +482,7 @@
                         <TextBlock DockPanel.Dock="Top" Margin="10,8" Style="{StaticResource Text.Caption}"
                                    Text="Last 30 runs in this session" />
                         <Grid>
-                            <ListBox ItemsSource="{Binding History}" Style="{StaticResource EntryList}" AutomationProperties.Name="Query history">
+                            <ListBox ItemsSource="{Binding History}" Style="{StaticResource EntryList}" Template="{StaticResource WorkspaceList}" AutomationProperties.Name="Query history">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Margin="0,4">
@@ -508,7 +519,7 @@
                             Command="{Binding NewLiveTabCommand}" CommandParameter="1" ToolTip="New live Schema tab" />
                     <Button DockPanel.Dock="Right" Content="+ Query" Style="{StaticResource Button.Small}" Margin="6,0"
                             Command="{Binding NewQueryCommand}" ToolTip="New query tab (Ctrl+T)" />
-                    <ListBox x:Name="PageStrip" ItemsSource="{Binding Tabs}" SelectedItem="{Binding CurrentTab, Mode=OneWay}"
+                    <ListBox Template="{StaticResource WorkspaceList}" x:Name="PageStrip" ItemsSource="{Binding Tabs}" SelectedItem="{Binding CurrentTab, Mode=OneWay}"
                              SelectionChanged="PageStrip_Changed" BorderThickness="0" Background="Transparent"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                              ItemContainerStyle="{StaticResource WorkspaceItem}" AutomationProperties.Name="Open tabs">
@@ -831,6 +842,18 @@
                                                 AutomationProperties.Name="Copy JSON" Content="&#xE8C8;" Margin="6,0,0,0"
                                                 Command="{Binding CopyQueryResultCommand}"
                                                 ToolTip="Copy the JSON" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Small}" Content="Export ▾"
+                                                    Click="QueryMenu_Click" ToolTip="Export all rows from this result"
+                                                    Visibility="{Binding HasQueryOutput, Converter={StaticResource BoolVis}}">
+                                                <Button.ContextMenu>
+                                                    <ContextMenu Placement="Bottom" Background="{DynamicResource Brush.Surface}"
+                                                                 Foreground="{DynamicResource Brush.Text}"
+                                                                 DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                        <MenuItem Header="JSON…" Command="{Binding ExportResultCommand}" CommandParameter="json" />
+                                                        <MenuItem Header="CSV with headers…" Command="{Binding ExportResultCommand}" CommandParameter="csv" />
+                                                    </ContextMenu>
+                                                </Button.ContextMenu>
+                                            </Button>
                                             <CheckBox DockPanel.Dock="Right" Content="Inspect" Margin="8,0"
                                                       IsChecked="{Binding InspectorVisible}" VerticalAlignment="Center"
                                                       Visibility="{Binding ShowQueryTable, Converter={StaticResource BoolVis}}" />

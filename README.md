@@ -247,7 +247,14 @@ the JSON result pane are both syntax-highlighted. **Details** toggles the name, 
 fields across returned rows. Enable **Inspect** to see the selected row's JSON beside the table.
 Results wider than 128 fields show the complete JSON in a single column. **JSON** shows the
 entire result, including nested values. Switching views never reruns a statement. Ctrl+F in the
-table opens JSON search. Copy always copies the complete JSON. Every object and array
+table opens JSON search. Copy always copies the complete JSON.
+
+**Results → Export** saves all rows of the displayed result without rerunning the query.
+Choose JSON for the complete array or CSV with headers for a nonempty result. CSV uses UTF-8,
+includes fields in first-seen order and stores nested values as JSON in a cell. Import phone
+numbers as text in spreadsheet apps to preserve leading zeros.
+
+Every object and array
 of a result that spans more than one line folds from the ▸/▾ marker in the margin; a new result
 starts fully expanded, and *Expand all* / *Collapse all* in the result header do every fold at once. **F5** or **Ctrl+Enter** runs the query; a
 running one can be cancelled. The pill over the result gives the server's own numbers: rows and
