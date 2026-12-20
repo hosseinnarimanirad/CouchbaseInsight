@@ -5,9 +5,9 @@
         Width="440" SizeToContent="Height"
         ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Brush.Window}"
+        FontFamily="{StaticResource Font.Ui}" UseLayoutRounding="True" Background="{DynamicResource Brush.Surface}"
         Foreground="{DynamicResource Brush.Text}">
-    <StackPanel Margin="20,18,20,16">
+    <StackPanel Margin="16">
         <TextBlock Text="Options" Style="{StaticResource Text.Title}" Margin="0,0,0,14" />
 
         <TextBlock Text="Batch size" Style="{StaticResource Text.Label}" Margin="0,0,0,6" />

@@ -24,11 +24,11 @@
 
     <SolidColorBrush x:Key="Brush.Text" Color="#141C26" />
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#5A6675" />
-    <SolidColorBrush x:Key="Brush.TextTertiary" Color="#8894A3" />
+    <SolidColorBrush x:Key="Brush.TextTertiary" Color="#556578" />
 
-    <SolidColorBrush x:Key="Brush.Accent" Color="#2E6FE0" />
-    <SolidColorBrush x:Key="Brush.AccentHover" Color="#4685EE" />
-    <SolidColorBrush x:Key="Brush.AccentPressed" Color="#255CBC" />
+    <SolidColorBrush x:Key="Brush.Accent" Color="#205FC4" />
+    <SolidColorBrush x:Key="Brush.AccentHover" Color="#1E56AC" />
+    <SolidColorBrush x:Key="Brush.AccentPressed" Color="#194D98" />
     <SolidColorBrush x:Key="Brush.AccentSoft" Color="#E4EDFD" />
     <SolidColorBrush x:Key="Brush.OnAccent" Color="#FFFFFF" />
 
@@ -60,9 +60,9 @@
     <Color x:Key="Color.Syntax.String">#1F7A46</Color>
     <Color x:Key="Color.Syntax.Number">#A33A00</Color>
     <Color x:Key="Color.Syntax.Literal">#7A4FBF</Color>
-    <Color x:Key="Color.Syntax.Keyword">#0B5FB0</Color>
+    <Color x:Key="Color.Syntax.Keyword">#763BA7</Color>
     <Color x:Key="Color.Syntax.Function">#7A4FBF</Color>
     <Color x:Key="Color.Syntax.Punctuation">#6B7683</Color>
-    <Color x:Key="Color.Syntax.Comment">#8894A3</Color>
+    <Color x:Key="Color.Syntax.Comment">#556578</Color>
 
 </ResourceDictionary>

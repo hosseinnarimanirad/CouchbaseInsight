@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="New project" Width="390" SizeToContent="Height" ResizeMode="NoResize"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Brush.Window}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.Ui}" UseLayoutRounding="True" Background="{DynamicResource Brush.Surface}" Foreground="{DynamicResource Brush.Text}"
         FocusManager.FocusedElement="{Binding ElementName=NameBox}">
-    <StackPanel Margin="20,18,20,16">
-        <Label Content="Project name" Target="{Binding ElementName=NameBox}" Padding="0,0,0,6"
+    <StackPanel Margin="16">
+        <Label FontWeight="SemiBold" Content="Project name" Target="{Binding ElementName=NameBox}" Padding="0,0,0,6"
                Foreground="{DynamicResource Brush.Text}" />
         <TextBox x:Name="NameBox" AutomationProperties.Name="Project name" />
         <TextBlock x:Name="ErrorText" Style="{StaticResource Text.Caption}" TextWrapping="Wrap"

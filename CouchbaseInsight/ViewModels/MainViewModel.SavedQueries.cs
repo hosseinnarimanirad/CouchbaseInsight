@@ -264,7 +264,7 @@ public partial class MainViewModel
         var name = QueryName.Trim();
         if (name.Length == 0)
         {
-            Report("Type a name for the query in the Name box, then save.", StatusKind.Error);
+            Report("Open Details and enter a query name, then save.", StatusKind.Error);
             return false;
         }
 

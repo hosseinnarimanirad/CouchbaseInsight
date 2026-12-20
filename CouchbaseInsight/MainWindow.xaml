@@ -27,7 +27,7 @@
         disappears against a white desktop.
     -->
     <WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="38"
+        <shell:WindowChrome CaptionHeight="44"
                             ResizeBorderThickness="6"
                             CornerRadius="0"
                             GlassFrameThickness="0,0,0,1"
@@ -73,7 +73,7 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="38" />
+            <RowDefinition Height="44" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -99,17 +99,17 @@
                     <Image Source="/Assets/app.ico" Width="20" Height="20"
                            RenderOptions.BitmapScalingMode="HighQuality" />
 
-                    <TextBlock Text="Couchbase Insight" Style="{StaticResource Text.Title}"
+                    <TextBlock Text="CouchbaseInsight" Style="{StaticResource Text.Title}"
                                VerticalAlignment="Center" Margin="9,0,0,0" />
                 </StackPanel>
 
                 <!-- Connection state. Green dot and host once connected, grey and a prompt before. -->
                 <Border Grid.Column="1" Style="{StaticResource Pill}" Margin="14,0,0,0" Padding="9,3">
                     <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="7" Height="7" VerticalAlignment="Center"
-                                 Fill="{DynamicResource Brush.TextTertiary}">
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource Brush.TextTertiary}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsConnected}" Value="True">
                                             <Setter Property="Fill" Value="{DynamicResource Brush.Ok}" />
@@ -195,10 +195,10 @@
         </Border>
 
         <!-- ========================== Body ============================ -->
-        <DockPanel Grid.Row="1" Margin="12,10,12,0">
+        <DockPanel Grid.Row="1" Margin="0">
 
             <!-- Connection form: open on launch, folded away once connected -->
-            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,10"
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,6"
                     Visibility="{Binding IsConnectionPanelOpen, Converter={StaticResource BoolVis}}">
                 <StackPanel>
 
@@ -238,9 +238,9 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="0.62*" MaxWidth="170" MinWidth="100" />
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="0.62*" MaxWidth="170" MinWidth="100" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
@@ -319,12 +319,12 @@
             <TabControl SelectedIndex="{Binding SelectedTabIndex}" SelectionChanged="WorkspaceTabs_OnSelectionChanged">
 
                 <!-- ========================= Query ========================= -->
-                <TabItem Header="Query">
+                <TabItem Header="Query" Tag="&#xE756;">
                     <!-- Left: the picked connection's saved queries. Right: editor, run row, result. -->
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="280" MinWidth="200" />
-                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="6" />
                             <ColumnDefinition Width="*" MinWidth="520" />
                         </Grid.ColumnDefinitions>
 
@@ -339,7 +339,7 @@
                                             <TextBlock Style="{StaticResource Pill.Text}"
                                                        Text="{Binding SavedQueries.Count}" />
                                         </Border>
-                                        <TextBlock Text="Saved queries" Style="{StaticResource Text.Heading}"
+                                        <TextBlock Text="SAVED QUERIES" Style="{StaticResource NavigatorHeading}"
                                                    VerticalAlignment="Center" />
                                     </DockPanel>
                                 </Border>
@@ -429,20 +429,20 @@
                                                 Visibility="{Binding SavedQueries.Count, Converter={StaticResource ZeroVis}}">
                                         <TextBlock Style="{StaticResource Glyph.Placeholder}" Text="&#xE74E;" />
                                         <TextBlock Style="{StaticResource Text.Placeholder}" TextWrapping="Wrap" Margin="12,0"
-                                                   Text="No saved queries yet. Write one, give it a name above the editor, and press Save (Ctrl+S)." />
+                                                   Text="No saved queries yet. Write one, give it a name in Details, and press Save (Ctrl+S)." />
                                     </StackPanel>
                                 </Grid>
                             </DockPanel>
                         </Border>
 
-                        <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Stretch"
+                        <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch"
                                       VerticalAlignment="Stretch" />
 
                         <Grid Grid.Column="2">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="*" MinHeight="230" />
-                                <RowDefinition Height="10" />
-                                <RowDefinition Height="*" MinHeight="160" />
+                                <RowDefinition Height="*" MinHeight="240" />
+                                <RowDefinition Height="6" />
+                                <RowDefinition Height="*" MinHeight="124" />
                             </Grid.RowDefinitions>
 
                             <!-- Query editor: name/folder/tags, collection, condition row, statement.
@@ -452,7 +452,44 @@
 
                                     <!-- Which saved query this is, and the fields that name and file it. Editing
                                      Name or Folder and saving renames or moves the same query. -->
-                                    <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                                    <!-- Title on the left; running it on the right, the editor's toolbar. -->
+                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Border Style="{StaticResource Pill}" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                Background="{DynamicResource Brush.DangerSoft}"
+                                                Visibility="{Binding IsCurrentQueryWrite, Converter={StaticResource BoolVis}}"
+                                                ToolTip="This statement changes data (it does not start with SELECT, WITH, EXPLAIN, ADVISE or INFER)">
+                                                <TextBlock Style="{StaticResource Pill.Text}" Text="WRITE"
+                                                       Foreground="{DynamicResource Brush.Danger}" />
+                                            </Border>
+                                            <CheckBox Style="{StaticResource Switch}" Margin="0,0,14,0"
+                                                  Content="Allow writes"
+                                                  IsChecked="{Binding AllowWrites}"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="Allow writes"
+                                                  ToolTip="Off: only reads run, and the server refuses anything that would change data. On: UPDATE, DELETE, INSERT, UPSERT, MERGE and other writes can run, each after a confirmation. Turns itself off on every connect and disconnect." />
+                                            <Button Content="Cancel" MinWidth="80" Margin="0,0,6,0"
+                                                Style="{StaticResource Button.Danger}"
+                                                Command="{Binding CancelQueryCommand}"
+                                                Visibility="{Binding IsQueryRunning, Converter={StaticResource BoolVis}}" />
+                                            <Button Content="Run query   F5" AutomationProperties.Name="Run query" MinWidth="110"
+                                                Style="{StaticResource Button.Primary}"
+                                                Command="{Binding RunQueryCommand}"
+                                                ToolTip="Run the statement (F5 or Ctrl+Enter)" />
+                                        </StackPanel>
+                                        <Button Content="Save" DockPanel.Dock="Left" Margin="0,0,8,0" MinWidth="60"
+                                            Command="{Binding SaveQueryCommand}"
+                                            ToolTip="Save this query under its name (Ctrl+S). On an opened query, also saves a new name, folder or tags." />
+                                        <CheckBox x:Name="QueryDetails" DockPanel.Dock="Right" Content="Details"
+                                                  IsChecked="True" VerticalAlignment="Center" Margin="8,0,16,0"
+                                                  ToolTip="Show name, folder, tags and saved query actions" />
+                                        <TextBlock Style="{StaticResource Text.Heading}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               Text="{Binding OpenQueryTitle}" ToolTip="{Binding OpenQueryTitle}" />
+                                    </DockPanel>
+
+                                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8"
+                                          Visibility="{Binding IsChecked, ElementName=QueryDetails, Converter={StaticResource BoolVis}}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="2*" />
@@ -462,71 +499,33 @@
                                             <ColumnDefinition Width="1.5*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-
-                                        <!-- Title on the left; running it on the right, the editor's toolbar. -->
-                                        <DockPanel Grid.ColumnSpan="7" Margin="0,0,0,8">
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                <Border Style="{StaticResource Pill}" Margin="0,0,10,0" VerticalAlignment="Center"
-                                                    Background="{DynamicResource Brush.DangerSoft}"
-                                                    Visibility="{Binding IsCurrentQueryWrite, Converter={StaticResource BoolVis}}"
-                                                    ToolTip="This statement changes data (it does not start with SELECT, WITH, EXPLAIN, ADVISE or INFER)">
-                                                    <TextBlock Style="{StaticResource Pill.Text}" Text="WRITE"
-                                                           Foreground="{DynamicResource Brush.Danger}" />
-                                                </Border>
-                                                <CheckBox Style="{StaticResource Switch}" Margin="0,0,14,0"
-                                                      Content="Allow writes"
-                                                      IsChecked="{Binding AllowWrites}"
-                                                      VerticalAlignment="Center"
-                                                      AutomationProperties.Name="Allow writes"
-                                                      ToolTip="Off: only reads run, and the server refuses anything that would change data. On: UPDATE, DELETE, INSERT, UPSERT, MERGE and other writes can run, each after a confirmation. Turns itself off on every connect and disconnect." />
-                                                <Button Content="Cancel" MinWidth="80" Margin="0,0,6,0"
-                                                    Style="{StaticResource Button.Danger}"
-                                                    Command="{Binding CancelQueryCommand}"
-                                                    Visibility="{Binding IsQueryRunning, Converter={StaticResource BoolVis}}" />
-                                                <Button Content="Run query" MinWidth="110"
-                                                    Style="{StaticResource Button.Primary}"
-                                                    Command="{Binding RunQueryCommand}"
-                                                    ToolTip="Run the statement (F5 or Ctrl+Enter)" />
-                                            </StackPanel>
-                                            <TextBlock Style="{StaticResource Text.Heading}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Text="{Binding OpenQueryTitle}" />
-                                        </DockPanel>
-
-                                        <TextBlock Grid.Row="1" Text="Name" Style="{StaticResource Text.Label}" />
-                                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center"
+                                        <TextBlock Text="Name" Style="{StaticResource Text.Label}" />
+                                        <TextBox Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center"
                                              AutomationProperties.Name="Query name" Tag="name"
                                              IsEnabled="{Binding HasQueryOwner}"
                                              Text="{Binding QueryName, UpdateSourceTrigger=PropertyChanged}" />
 
-                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="Folder" Style="{StaticResource Text.Label}" />
-                                        <TextBox Grid.Row="1" Grid.Column="3" Margin="0,0,12,0" VerticalAlignment="Center"
+                                        <TextBlock Grid.Column="2" Text="Folder" Style="{StaticResource Text.Label}" />
+                                        <TextBox Grid.Column="3" Margin="0,0,12,0" VerticalAlignment="Center"
                                              AutomationProperties.Name="Query folder" Tag="e.g. fixes/otp"
                                              IsEnabled="{Binding HasQueryOwner}"
                                              ToolTip="Folders are separated by / ; empty keeps the query at the top level"
                                              Text="{Binding QueryFolder, UpdateSourceTrigger=PropertyChanged}" />
 
-                                        <TextBlock Grid.Row="1" Grid.Column="4" Text="Tags" Style="{StaticResource Text.Label}" />
-                                        <TextBox Grid.Row="1" Grid.Column="5" Margin="0,0,12,0" VerticalAlignment="Center"
+                                        <TextBlock Grid.Column="4" Text="Tags" Style="{StaticResource Text.Label}" />
+                                        <TextBox Grid.Column="5" Margin="0,0,12,0" VerticalAlignment="Center"
                                              AutomationProperties.Name="Query tags" Tag="comma, separated"
                                              IsEnabled="{Binding HasQueryOwner}"
                                              Text="{Binding QueryTags, UpdateSourceTrigger=PropertyChanged}" />
 
-                                        <StackPanel Grid.Row="1" Grid.Column="6" Orientation="Horizontal">
+                                        <StackPanel Grid.Column="6" Orientation="Horizontal">
                                             <Button Content="New" MinWidth="60" Margin="0,0,6,0"
                                                 Command="{Binding NewQueryCommand}"
                                                 ToolTip="Start a new query on the picked collection (asks first if this one has unsaved changes)" />
                                             <Button Content="Duplicate" Margin="0,0,6,0"
                                                 Command="{Binding DuplicateQueryCommand}"
                                                 ToolTip="Make an unsaved copy of this query under a free name, to change without touching the original. Save stores the copy." />
-                                            <Button Content="Save" MinWidth="70"
-                                                Command="{Binding SaveQueryCommand}"
-                                                ToolTip="Save this query under its name (Ctrl+S). On an opened query, also saves a new name, folder or tags." />
-                                            <Button Content="Save as new" Margin="6,0,0,0"
+                                            <Button Content="Save as new"
                                                 Command="{Binding SaveQueryAsNewCommand}"
                                                 ToolTip="Save a copy as another query, leaving the opened one as it was. A name already taken gets (2)." />
                                         </StackPanel>
@@ -606,9 +605,9 @@
                                         </Grid>
 
                                         <Border Style="{StaticResource Card.Flush}" MinHeight="80"
-                                            Background="{DynamicResource Brush.Surface}">
+                                            Background="{DynamicResource Brush.Window}">
                                             <ae:TextEditor Style="{StaticResource Editor}"
-                                                       AutomationProperties.Name="Query"
+                                                       Background="{DynamicResource Brush.Window}" AutomationProperties.Name="Query" FontSize="15" Padding="12,10"
                                                        ShowLineNumbers="True"
                                                        v:Editors.Syntax="N1ql"
                                                        v:Editors.Text="{Binding Statement, Mode=TwoWay,
@@ -620,7 +619,7 @@
                             </Border>
 
                             <!-- Drag to share the height between the editor and the result. -->
-                            <GridSplitter Grid.Row="1" Height="10" ResizeDirection="Rows"
+                            <GridSplitter Grid.Row="1" Height="6" ResizeDirection="Rows"
                                       HorizontalAlignment="Stretch"
                                       VerticalAlignment="Stretch" />
 
@@ -630,35 +629,53 @@
                                     <Border DockPanel.Dock="Top" Style="{StaticResource CardHeader}">
                                         <DockPanel>
                                             <Button DockPanel.Dock="Right" Style="{StaticResource Button.Small.Icon}"
-                                                Content="&#xE8C8;" Margin="6,0,0,0"
+                                                AutomationProperties.Name="Copy JSON" Content="&#xE8C8;" Margin="6,0,0,0"
                                                 Command="{Binding CopyQueryResultCommand}"
                                                 ToolTip="Copy the JSON" />
                                             <!-- Folding is the editor's own business: routed commands aimed at it, no view model. -->
                                             <Button DockPanel.Dock="Right" Style="{StaticResource Button.Small}"
                                                 Content="Collapse all" Margin="6,0,0,0"
                                                 Command="{x:Static v:Editors.CollapseAllCommand}"
+                                                Visibility="{Binding ShowQueryJson, Converter={StaticResource BoolVis}}"
                                                 CommandTarget="{Binding ElementName=QueryResultEditor}"
                                                 ToolTip="Fold every object and array of the result" />
                                             <Button DockPanel.Dock="Right" Style="{StaticResource Button.Small}"
                                                 Content="Expand all" Margin="6,0,0,0"
                                                 Command="{x:Static v:Editors.ExpandAllCommand}"
+                                                Visibility="{Binding ShowQueryJson, Converter={StaticResource BoolVis}}"
                                                 CommandTarget="{Binding ElementName=QueryResultEditor}"
                                                 ToolTip="Unfold everything" />
-                                            <Border DockPanel.Dock="Right" Style="{StaticResource Pill}"
-                                                Background="{DynamicResource Brush.InfoSoft}"
-                                                Visibility="{Binding QueryResult, Converter={StaticResource NotEmptyVis}}">
-                                                <TextBlock Style="{StaticResource Pill.Text}"
-                                                       Foreground="{DynamicResource Brush.Info}">
-                                                <Run Text="{Binding QueryResultSummary, Mode=OneWay}" />
-                                                </TextBlock>
+                                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                                <TextBlock Text="Results" Style="{StaticResource Text.Heading}"
+                                                           VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                <StackPanel Orientation="Horizontal"
+                                                            Visibility="{Binding QueryRows.Count, Converter={StaticResource PositiveVis}}">
+                                                    <RadioButton Style="{StaticResource ResultMode}" Content="Table"
+                                                                 IsChecked="{Binding ShowQueryTable}" />
+                                                    <RadioButton Style="{StaticResource ResultMode}" Content="JSON"
+                                                                 IsChecked="{Binding ShowQueryJson}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" Style="{StaticResource Pill}"
+                                                    Background="{DynamicResource Brush.InfoSoft}"
+                                                    Visibility="{Binding QueryResultSummary, Converter={StaticResource NotEmptyVis}}">
+                                                <TextBlock Style="{StaticResource Pill.Text}" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource Brush.Info}"
+                                                           Text="{Binding QueryResultSummary, Mode=OneWay}" ToolTip="{Binding QueryResultSummary}" />
                                             </Border>
-                                            <TextBlock Text="Result" Style="{StaticResource Text.Heading}"
-                                                   VerticalAlignment="Center" />
                                         </DockPanel>
                                     </Border>
 
+                                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Text.Caption}" Margin="12,4"
+                                               Visibility="{Binding IsPreviousResult, Converter={StaticResource BoolVis}}"
+                                               Text="Previous result · The statement has changed." />
                                     <Grid>
-                                        <ae:TextEditor x:Name="QueryResultEditor" Style="{StaticResource Editor}"
+                                        <v:QueryTable Style="{StaticResource {x:Type DataGrid}}" ItemsSource="{Binding QueryRows}"
+                                                      AutomationProperties.Name="Query result rows" CanUserSortColumns="False"
+                                                      PreviewKeyDown="QueryTable_OnPreviewKeyDown"
+                                                      Visibility="{Binding ShowQueryTable, Converter={StaticResource BoolVis}}" />
+                                        <ae:TextEditor Visibility="{Binding ShowQueryJson, Converter={StaticResource BoolVis}}"
+                                                   x:Name="QueryResultEditor" Style="{StaticResource Editor}"
                                                    IsReadOnly="True"
                                                    ShowLineNumbers="True"
                                                    v:Editors.Syntax="Json"
@@ -669,7 +686,7 @@
                                                 Visibility="{Binding QueryResult, Converter={StaticResource EmptyVis}}">
                                             <TextBlock Style="{StaticResource Glyph.Placeholder}" Text="&#xE773;" />
                                             <TextBlock Style="{StaticResource Text.Placeholder}"
-                                                   Text="Run a query to see its rows here. Ctrl+F searches the result." />
+                                                   Text="{Binding ResultHint}" />
                                         </StackPanel>
                                     </Grid>
                                 </DockPanel>
@@ -679,13 +696,13 @@
                 </TabItem>
 
                 <!-- ===================== Schema explorer ==================== -->
-                <TabItem Header="Schema explorer">
+                <TabItem Header="Schema explorer" Tag="&#xE8FD;">
                     <DockPanel>
                     <!-- Keyspace picker: the Schema explorer's own path down to the documents being read, and what to do with them.
                          Row 1 is the path and the actions; row 2 is how much of it is read and how big it is;
                          the activity lines below appear only while something long is running. -->
                     <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="10,8"
-                            Margin="0,0,0,10">
+                            Margin="0,0,0,6">
                         <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -783,12 +800,12 @@
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="380" MinWidth="280" />
-                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="6" />
                                 <ColumnDefinition Width="*" MinWidth="420" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="2*" MinHeight="140" />
-                                <RowDefinition Height="10" />
+                                <RowDefinition Height="6" />
                                 <RowDefinition Height="*" MinHeight="90" />
                             </Grid.RowDefinitions>
 
@@ -803,7 +820,7 @@
                                                 <TextBlock Style="{StaticResource Pill.Text}"
                                                            Text="{Binding Classes.Count}" />
                                             </Border>
-                                            <TextBlock Text="Classes" Style="{StaticResource Text.Heading}"
+                                            <TextBlock Text="CLASSES" Style="{StaticResource NavigatorHeading}"
                                                        VerticalAlignment="Center" />
                                         </DockPanel>
                                     </Border>
@@ -823,7 +840,7 @@
                                                 Command="{Binding CloseExportFileCommand}"
                                                 ToolTip="Close the file and go back to the cluster" />
                                         <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource Brush.Accent}"
+                                                   Foreground="{DynamicResource Brush.Info}"
                                                    VerticalAlignment="Center"
                                                    Text="{Binding OfflineSource}" />
                                     </DockPanel>
@@ -862,7 +879,7 @@
                                                                     <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding Status}" Value="sampled">
-                                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Info}" />
                                                                         </DataTrigger>
                                                                         <DataTrigger Binding="{Binding Status}" Value="partly analyzed">
                                                                             <Setter Property="Foreground" Value="{DynamicResource Brush.Warn}" />
@@ -898,7 +915,7 @@
                                 </DockPanel>
                             </Border>
 
-                            <GridSplitter Grid.Row="0" Grid.Column="1" Width="10" HorizontalAlignment="Stretch"
+                            <GridSplitter Grid.Row="0" Grid.Column="1" Width="6" HorizontalAlignment="Stretch"
                                           VerticalAlignment="Stretch" />
 
                             <!-- Schema -->
@@ -937,7 +954,7 @@
                                                            VerticalAlignment="Center" />
                                                 <TextBlock Style="{StaticResource Text.Mono}" Margin="8,0,12,0"
                                                            VerticalAlignment="Center" MaxWidth="220"
-                                                           Foreground="{DynamicResource Brush.Accent}"
+                                                           Foreground="{DynamicResource Brush.Info}"
                                                            Text="{Binding AnalyzedClass}"
                                                            ToolTip="{Binding AnalyzedClass}" />
 
@@ -1150,13 +1167,13 @@
                                 </DockPanel>
                             </Border>
 
-                            <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" Height="10" ResizeDirection="Rows"
+                            <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" Height="6" ResizeDirection="Rows"
                                           HorizontalAlignment="Stretch"
                                           VerticalAlignment="Stretch" />
 
                             <!-- Values of the selected field / sample documents of the selected class, one tab each -->
                             <TabControl Grid.Row="2" Grid.ColumnSpan="3" SelectedIndex="{Binding DetailTabIndex}">
-                                <TabItem Header="Distinct values">
+                                <TabItem Header="Distinct values" Tag="&#xE80A;">
                                     <Border Style="{StaticResource Card.Flush}">
                                         <DockPanel>
                                             <Border DockPanel.Dock="Top" Style="{StaticResource CardHeader}">
@@ -1193,7 +1210,7 @@
                                     </Border>
                                 </TabItem>
 
-                                <TabItem Header="Sample documents">
+                                <TabItem Header="Sample documents" Tag="&#xE943;">
                                     <Border Style="{StaticResource Card.Flush}">
                                         <DockPanel>
                                             <Border DockPanel.Dock="Top" Style="{StaticResource CardHeader}">
@@ -1248,13 +1265,13 @@
                     </DockPanel>
                 </TabItem>
 
-                <TabItem Header="Documents">
+                <TabItem Header="Documents" Tag="&#xE8A5;">
                     <v:DocumentsView Fields="{Binding DocumentFields}" HasBodyColumn="{Binding HasNonObjectDocuments}" />
                 </TabItem>
-                <TabItem x:Name="ProjectCatalogTab" Header="Project catalog">
+                <TabItem x:Name="ProjectCatalogTab" Header="Project catalog" Tag="&#xE8B7;">
                     <DockPanel>
                         <Border DockPanel.Dock="Top" Style="{StaticResource Card}"
-                                Padding="10,8" Margin="0,0,0,10">
+                                Padding="10,8" Margin="0,0,0,6">
                             <StackPanel>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="Open in Schema explorer"
@@ -1267,7 +1284,8 @@
                                             Command="{Binding RefreshCatalogCommand}" />
                                     <TextBlock DockPanel.Dock="Left" Text="Search" Margin="0,0,8,0"
                                                VerticalAlignment="Center" />
-                                    <TextBox AutomationProperties.Name="Search project catalog"
+                                    <TextBox AutomationProperties.Name="Search project catalog" Style="{StaticResource TextBox.Search}"
+                                             Tag="Connection, bucket, scope, collection or field"
                                              ToolTip="Search connection, bucket, scope, collection or field names"
                                              Text="{Binding CatalogSearch, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
                                 </DockPanel>
@@ -1292,57 +1310,65 @@
                                 </Expander>
                             </StackPanel>
                         </Border>
-                        <Grid Visibility="{Binding HasProjectCatalog, Converter={StaticResource BoolVis}}">
-                            <TreeView ItemsSource="{Binding CatalogResults}"
-                                      SelectedItemChanged="CatalogTree_OnSelectedItemChanged"
-                                      AutomationProperties.Name="Catalog results"
-                                      Background="{DynamicResource Brush.Surface}"
-                                      BorderBrush="{DynamicResource Brush.Border}"
-                                      Padding="8" VirtualizingPanel.IsVirtualizing="True"
-                                      VirtualizingPanel.VirtualizationMode="Recycling">
-                                <TreeView.Resources>
-                                    <Style TargetType="TreeViewItem">
-                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-                                        <Setter Property="Padding" Value="5,4" />
-                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                                    </Style>
-                                </TreeView.Resources>
-                                <TreeView.InputBindings>
-                                    <KeyBinding Key="Enter" Command="{Binding OpenCatalogResultCommand}" />
-                                </TreeView.InputBindings>
-                                <TreeView.ItemTemplate>
-                                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                        <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
-                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Kind}" Style="{StaticResource Text.Caption}"
-                                                       Margin="10,0,0,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Types}" Style="{StaticResource Text.Caption}"
-                                                       Margin="8,0,0,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding SchemaStatus}" Style="{StaticResource Text.Secondary}"
-                                                       VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </HierarchicalDataTemplate>
-                                </TreeView.ItemTemplate>
-                            </TreeView>
-                            <TextBlock Text="No matching catalog entries." HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" IsHitTestVisible="False">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding CatalogResults.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                        <Grid Background="{DynamicResource Brush.Surface}">
+                            <StackPanel VerticalAlignment="Center"
+                                        Visibility="{Binding HasProjectCatalog, Converter={StaticResource NotBoolVis}}">
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph.Placeholder}" />
+                                <TextBlock Style="{StaticResource Text.Placeholder}"
+                                           Text="Browse saved connections and search field names offline after the first catalog refresh." />
+                            </StackPanel>
+                            <Grid Visibility="{Binding HasProjectCatalog, Converter={StaticResource BoolVis}}">
+                                <TreeView ItemsSource="{Binding CatalogResults}"
+                                          SelectedItemChanged="CatalogTree_OnSelectedItemChanged"
+                                          AutomationProperties.Name="Catalog results"
+                                          Background="{DynamicResource Brush.Surface}"
+                                          BorderBrush="{DynamicResource Brush.Border}"
+                                          Padding="8" VirtualizingPanel.IsVirtualizing="True"
+                                          VirtualizingPanel.VirtualizationMode="Recycling">
+                                    <TreeView.Resources>
+                                        <Style TargetType="TreeViewItem">
+                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                            <Setter Property="Padding" Value="5,4" />
+                                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                        </Style>
+                                    </TreeView.Resources>
+                                    <TreeView.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding OpenCatalogResultCommand}" />
+                                    </TreeView.InputBindings>
+                                    <TreeView.ItemTemplate>
+                                        <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                            <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Mono}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Kind}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Info}"
+                                                           Margin="10,0,0,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Types}" Style="{StaticResource Text.Caption}"
+                                                           Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding SchemaStatus}" Style="{StaticResource Text.Secondary}"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </HierarchicalDataTemplate>
+                                    </TreeView.ItemTemplate>
+                                </TreeView>
+                                <TextBlock Text="No matching catalog entries." HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Secondary}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CatalogResults.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
                         </Grid>
                     </DockPanel>
                 </TabItem>
-                <TabItem x:Name="FindByIdTab" Header="Find by ID">
+                <TabItem x:Name="FindByIdTab" Header="Find by ID" Tag="&#xE721;">
                     <DockPanel>
-                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="10,8" Margin="0,0,0,10">
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="10,8" Margin="0,0,0,6">
                             <StackPanel>
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="Open document" Margin="6,0,0,0"
@@ -1350,7 +1376,8 @@
                                     <Button DockPanel.Dock="Right" Content="Search all collections" Margin="10,0,0,0"
                                             Style="{StaticResource Button.Primary}" Command="{Binding SearchProjectDocumentsCommand}" />
                                     <TextBlock Text="Document ID" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <TextBox x:Name="ProjectDocumentKeyBox" AutomationProperties.Name="Exact document ID"
+                                    <TextBox x:Name="ProjectDocumentKeyBox" Style="{StaticResource TextBox.Mono}" Tag="Exact document key"
+                                             AutomationProperties.Name="Exact document ID"
                                              Text="{Binding ProjectDocumentKey, UpdateSourceTrigger=PropertyChanged}">
                                         <TextBox.InputBindings>
                                             <KeyBinding Key="Enter" Command="{Binding SearchProjectDocumentsCommand}" />
@@ -1384,7 +1411,7 @@
                                 <RowDefinition Height="6" />
                                 <RowDefinition Height="3*" MinHeight="90" />
                             </Grid.RowDefinitions>
-                        <DataGrid ItemsSource="{Binding ProjectDocumentMatches}" SelectedItem="{Binding SelectedProjectDocument}"
+                        <DataGrid Background="{DynamicResource Brush.Surface}" ItemsSource="{Binding ProjectDocumentMatches}" SelectedItem="{Binding SelectedProjectDocument}"
                                   IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single"
                                   AutomationProperties.Name="Document matches">
                             <DataGrid.InputBindings>
@@ -1395,17 +1422,21 @@
                                 <DataGridTextColumn Header="Bucket" Binding="{Binding Collection.Bucket}" Width="*" />
                                 <DataGridTextColumn Header="Scope" Binding="{Binding Collection.Scope}" Width="*" />
                                 <DataGridTextColumn Header="Collection" Binding="{Binding Collection.Name}" Width="*" />
-                                <DataGridTextColumn Header="Document ID" Binding="{Binding Key}" Width="2*" />
+                                <DataGridTextColumn Header="Document ID" ElementStyle="{StaticResource Text.DocumentKey}" Binding="{Binding Key}" Width="2*" />
                             </DataGrid.Columns>
                         </DataGrid>
                             <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                             <Border Grid.Row="2" Style="{StaticResource Card.Flush}">
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Top" Text="Document JSON" Style="{StaticResource Text.Heading}"
-                                               Margin="10,6" />
-                                    <ae:TextEditor Style="{StaticResource Editor}" IsReadOnly="True" ShowLineNumbers="True"
+                                    <TextBlock DockPanel.Dock="Top" Text="DOCUMENT JSON" Style="{StaticResource NavigatorHeading}"
+                                               Background="{DynamicResource Brush.SurfaceAlt}" Padding="12,8" />
+                                    <Grid>
+                                        <ae:TextEditor Style="{StaticResource Editor}" IsReadOnly="True" ShowLineNumbers="True"
                                                    AutomationProperties.Name="Document preview" v:Editors.Syntax="Json"
                                                    v:Editors.Text="{Binding ProjectDocumentPreview, Mode=OneWay}" />
+                                        <TextBlock Style="{StaticResource Text.Placeholder}" Text="Select a match to preview its JSON."
+                                                   Visibility="{Binding SelectedProjectDocument.Key, FallbackValue=Visible, Converter={StaticResource EmptyVis}}" />
+                                    </Grid>
                                 </DockPanel>
                             </Border>
                         </Grid>

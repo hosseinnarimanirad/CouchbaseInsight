@@ -1533,6 +1533,22 @@ public partial class MainViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(CopyQueryResultCommand))]
     private string _queryResult = "";
 
+    [ObservableProperty] private IReadOnlyList<JsonElement> _queryRows = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowQueryJson))]
+    private bool _showQueryTable;
+
+    public bool ShowQueryJson
+    {
+        get => !ShowQueryTable;
+        set => ShowQueryTable = !value;
+    }
+
+    [ObservableProperty] private string _resultHint = "Run a query to see its rows here. Ctrl+F searches JSON.";
+    private string? _executedStatement;
+
+    public bool IsPreviousResult => _executedStatement != null && _executedStatement != CurrentStatement;
+
     [ObservableProperty] private int _queryRowCount = -1;
 
     [ObservableProperty]
@@ -1545,6 +1561,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (e.PropertyName != nameof(QueryEditorViewModel.Statement)) return;
         RunQueryCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(IsPreviousResult));
         OnQueryEditStateChanged();
     }
 
@@ -1724,6 +1741,12 @@ public partial class MainViewModel : ObservableObject
         IsBusy = true;
         IsQueryRunning = true;
         Report(readOnly ? "Running query…" : "Running write…", StatusKind.Busy);
+        var preferTable = QueryRows.Count == 0 || ShowQueryTable;
+        QueryRows = [];
+        ShowQueryTable = false;
+        _executedStatement = null;
+        OnPropertyChanged(nameof(IsPreviousResult));
+        ResultHint = "Running…";
         QueryResult = "";
         QueryRowCount = -1;
         QueryResultSummary = "";
@@ -1731,6 +1754,10 @@ public partial class MainViewModel : ObservableObject
         {
             var outcome = await _couchbase.RunQueryAsync(statement, readOnly, ct);
             QueryResult = outcome.Json;
+            QueryRows = outcome.Rows;
+            ShowQueryTable = preferTable && QueryRows.Count > 0;
+            _executedStatement = statement;
+            OnPropertyChanged(nameof(IsPreviousResult));
             QueryRowCount = outcome.Count;
             QueryResultSummary = DescribeOutcome(outcome, readOnly);
             Report(readOnly
@@ -1740,6 +1767,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
+            ResultHint = readOnly ? "Query cancelled." : "Write cancelled locally. Check the cluster before retrying.";
             // Cancelling only stops the wait here; a write the server already started can finish.
             Report(readOnly
                     ? "Query cancelled."

@@ -562,7 +562,7 @@ public class CouchbaseService : ICouchbaseService
         var metrics = result.MetaData?.Metrics;
         // Readable: Persian names and other non-ASCII text as they are, not \uXXXX escapes.
         var json = JsonSerializer.Serialize(rows, JsonText.Readable);
-        return new QueryOutcome(rows.Count, json, metrics?.MutationCount, metrics?.ElapsedTime);
+        return new QueryOutcome(rows.Count, json, metrics?.MutationCount, metrics?.ElapsedTime) { Rows = rows };
     }
 
     public async ValueTask DisposeAsync() => await DisconnectAsync();

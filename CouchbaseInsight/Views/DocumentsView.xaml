@@ -24,7 +24,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="0,10,0,0">
+    <Grid>
         <Grid.Style>
             <Style TargetType="Grid">
                 <Style.Triggers>
@@ -35,8 +35,8 @@
             </Style>
         </Grid.Style>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="254" MinWidth="190" />
-            <ColumnDefinition Width="10" />
+            <ColumnDefinition Width="280" MinWidth="190" />
+            <ColumnDefinition Width="6" />
             <ColumnDefinition Width="*" MinWidth="570" />
         </Grid.ColumnDefinitions>
 
@@ -46,7 +46,7 @@
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Refresh" Style="{StaticResource Button.Small}"
                                 Command="{Binding LoadDocumentCollectionsCommand}" />
-                        <TextBlock Text="Collections" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        <TextBlock Text="COLLECTIONS" Style="{StaticResource NavigatorHeading}" />
                     </DockPanel>
                 </Border>
                 <Grid>
@@ -98,7 +98,7 @@
             <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,10">
                 <StackPanel>
                     <TextBlock Text="{Binding SelectedDocumentCollection.Path, TargetNullValue='No collection selected', FallbackValue='No collection selected'}"
-                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" />
+                               ToolTip="{Binding SelectedDocumentCollection.Path}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" />
                     <DockPanel Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <Button Content="Find" Style="{StaticResource Button.Primary}" Margin="8,0,0,0"
@@ -153,7 +153,7 @@
             </Border>
 
             <TabControl>
-                <TabItem Header="Table">
+                <TabItem Header="Table" Tag="&#xE80A;">
                     <Border Style="{StaticResource Card.Flush}">
                         <Grid>
                             <DataGrid x:Name="DocumentTable" ItemsSource="{Binding DocumentRows}"
@@ -162,7 +162,7 @@
                                       AutomationProperties.Name="Document table" CanUserSortColumns="False"
                                       EnableColumnVirtualization="True">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Document ID" Binding="{Binding Key}" Width="230" MinWidth="130" />
+                                    <DataGridTextColumn Header="Document ID" ElementStyle="{StaticResource Text.DocumentKey}" Binding="{Binding Key}" Width="230" MinWidth="130" />
                                 </DataGrid.Columns>
                             </DataGrid>
                             <TextBlock Style="{StaticResource Text.Placeholder}"
@@ -171,7 +171,7 @@
                         </Grid>
                     </Border>
                 </TabItem>
-                <TabItem Header="JSON">
+                <TabItem Header="JSON" Tag="&#xE943;">
                     <Border Style="{StaticResource Card.Flush}">
                         <Grid>
                             <Grid.ColumnDefinitions>

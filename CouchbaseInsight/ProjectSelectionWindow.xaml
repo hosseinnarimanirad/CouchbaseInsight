@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Export projects" Width="430" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{DynamicResource Brush.Window}" Foreground="{DynamicResource Brush.Text}">
-    <StackPanel Margin="20">
+        FontFamily="{StaticResource Font.Ui}" UseLayoutRounding="True" Background="{DynamicResource Brush.Surface}" Foreground="{DynamicResource Brush.Text}">
+    <StackPanel Margin="16">
         <TextBlock x:Name="Heading" Text="Projects to include in the archive" Style="{StaticResource Text.Heading}" />
         <CheckBox x:Name="SelectAll" Content="Select all" Margin="4,14,0,8" Click="SelectAll_OnClick" />
         <Border Style="{StaticResource Card}" Padding="6">

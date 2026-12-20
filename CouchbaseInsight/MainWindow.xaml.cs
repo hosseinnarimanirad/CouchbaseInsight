@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using CouchbaseInsight.Services;
@@ -89,6 +90,20 @@ public partial class MainWindow : Window
     {
         if (ReferenceEquals(e.Source, sender) && ProjectCatalogTab?.IsSelected == true)
             await OfferProjectCatalogAsync();
+    }
+
+    private void QueryTable_OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control ||
+            DataContext is not MainViewModel vm) return;
+
+        e.Handled = true;
+        vm.ShowQueryTable = false;
+        Dispatcher.InvokeAsync(() =>
+        {
+            QueryResultEditor.Focus();
+            ApplicationCommands.Find.Execute(null, QueryResultEditor.TextArea);
+        }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     private void FindById_OnClick(object sender, RoutedEventArgs e)

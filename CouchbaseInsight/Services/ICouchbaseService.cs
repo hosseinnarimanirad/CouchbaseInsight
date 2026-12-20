@@ -106,4 +106,7 @@ public interface ICouchbaseService : IAsyncDisposable
 /// <summary>What one statement returned: its rows, and for a write how many documents it changed.</summary>
 /// <param name="MutationCount">Documents inserted, updated or deleted; null when the server did not say.</param>
 /// <param name="Elapsed">The server's own elapsed time for the request, as it reports it (e.g. "12.3ms").</param>
-public sealed record QueryOutcome(int Count, string Json, ulong? MutationCount, string? Elapsed);
+public sealed record QueryOutcome(int Count, string Json, ulong? MutationCount, string? Elapsed)
+{
+    public IReadOnlyList<JsonElement> Rows { get; init; } = [];
+}
