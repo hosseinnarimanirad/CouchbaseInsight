@@ -13,7 +13,9 @@ public sealed record LiteralSuggestion(int Offset, string Literal, string Json, 
 public static partial class QueryParameters
 {
     // Consume quoted text and comments before matching names and brackets.
-    [GeneratedRegex("""--[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)|'(?:\\[\s\S]|''|[^'\\])*(?:'|\z)|"(?:\\[\s\S]|""|[^"\\])*(?:"|\z)|\x60(?:\x60\x60|[^\x60])*(?:\x60|\z)|(?<![\w$])\$(?:[a-z_]\w*)?|[\[\]]|(?<![\w.$])(?:true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?![\w.])""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    internal const string QuotedOrComment = """--[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)|'(?:\\[\s\S]|''|[^'\\])*(?:'|\z)|"(?:\\[\s\S]|""|[^"\\])*(?:"|\z)|\x60(?:\x60\x60|[^\x60])*(?:\x60|\z)""";
+
+    [GeneratedRegex(QuotedOrComment + """|(?<![\w$])\$(?:[a-z_]\w*)?|[\[\]]|(?<![\w.$])(?:true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?![\w.])""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Tokens();
 
     [GeneratedRegex(@"^[a-zA-Z_][a-zA-Z_0-9]*\z")]

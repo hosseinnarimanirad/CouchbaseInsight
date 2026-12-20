@@ -24,6 +24,7 @@ public sealed class QueryTextEditor : TextEditor
 
     public QueryTextEditor()
     {
+        TextArea.TextView.BackgroundRenderers.Add(new ReferenceHighlight(this));
         TextArea.TextEntered += OnTextEntered;
         TextArea.PreviewMouseLeftButtonUp += (_, e) =>
         {
