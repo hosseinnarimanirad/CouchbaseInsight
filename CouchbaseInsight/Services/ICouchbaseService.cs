@@ -24,11 +24,11 @@ public interface ICouchbaseService : IAsyncDisposable
     Task<IReadOnlyList<string>> GetBucketsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ScopeInfo>> GetScopesAsync(string bucket, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(DocumentCollection collection, string? afterKey, int limit);
+    Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(DocumentCollection collection, string? afterKey, int limit, CancellationToken cancellationToken = default);
     Task<DocumentRow?> GetDocumentAsync(DocumentCollection collection, string key, CancellationToken cancellationToken = default);
     Task<bool> DocumentExistsAsync(DocumentCollection collection, string key, CancellationToken cancellationToken);
-    Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document);
-    Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas);
+    Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document, CancellationToken cancellationToken = default);
+    Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas, CancellationToken cancellationToken = default);
 
     /// <summary>The collection's document count (from its item count, not a scan).</summary>
     Task<long> CountDocumentsAsync(

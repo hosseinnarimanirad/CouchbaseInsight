@@ -20,7 +20,7 @@ public partial class MainWindow
 
     private void Workspace_Key(object sender, KeyEventArgs e)
     {
-        if (DataContext is not MainViewModel vm || vm.IsWriteConfirmVisible || vm.ActivityOwner?.IsActivityVisible == true) return;
+        if (DataContext is not MainViewModel vm || vm.IsWriteConfirmVisible || vm.IsActivityVisible) return;
         var mods = Keyboard.Modifiers;
         bool queryKey = e.Key == Key.F5 || (mods == ModifierKeys.Control && e.Key is Key.Enter or Key.S);
         if (vm.SelectedTabIndex != 0 && queryKey)
@@ -54,7 +54,7 @@ public partial class MainWindow
     internal void ShowPathMenu(FrameworkElement item, CatalogResult node, ContextMenuEventArgs e)
     {
         e.Handled = true;
-        if (DataContext is not MainViewModel vm || vm.IsBusy || !vm.CanChangePage) return;
+        if (DataContext is not MainViewModel vm || vm.IsProjectBusy || !vm.CanChangePage) return;
         var menu = new ContextMenu { PlacementTarget = item };
         menu.SetResourceReference(BackgroundProperty, "Brush.Surface");
         menu.SetResourceReference(ForegroundProperty, "Brush.Text");
@@ -185,7 +185,8 @@ public partial class MainWindow
             Command("Run current query", vm.RunQueryCommand, "F5");
             actions.Add(new("Format SQL++ clauses", FormatStatement));
         }
-        Command("Cancel query", vm.CancelQueryCommand);
+        foreach (var tab in vm.RunningTabs)
+            actions.Add(new("Cancel  /  " + tab.Title, () => vm.CancelTabCommand.Execute(tab)));
         Command("Copy result JSON", vm.CopyQueryResultCommand);
         Command("Toggle connection form", vm.ToggleConnectionPanelCommand);
         Command("Options", vm.OpenOptionsCommand);

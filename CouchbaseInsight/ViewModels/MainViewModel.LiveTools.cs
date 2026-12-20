@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -10,7 +11,37 @@ public partial class MainViewModel
     internal MainViewModel Shell => _owner ?? this;
     public MainViewModel SchemaSession => _tools[SchemaExplorerTab - 1].Session!;
     public MainViewModel DocumentsSession => _tools[DocumentsTab - 1].Session!;
-    [ObservableProperty] private MainViewModel? _activityOwner;
+    private string? _checkpoint;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunQueryCommand))]
+    private bool _isProjectBusy;
+
+    // IsBusy on the shell protects cluster/project changes. Live sessions only block
+    // their own controls, except during exclusive project operations (e.g. reconnect).
+    public ObservableCollection<WorkspaceTab> RunningTabs { get; } = [];
+
+    private void SetRunning(WorkspaceTab tab, bool running)
+    {
+        tab.Running = running;
+        if (running) RunningTabs.Add(tab);
+        else RunningTabs.Remove(tab);
+        IsBusy = IsProjectBusy || RunningTabs.Count != 0;
+    }
+
+    private void SetProjectBusy(bool busy)
+    {
+        IsProjectBusy = busy;
+        IsBusy = busy;
+        foreach (var tool in LiveTools()) tool.IsBusy = busy;
+    }
+
+    [RelayCommand]
+    private void CancelTab(WorkspaceTab? tab)
+    {
+        if (tab?.Running != true) return;
+        tab.Cancellation?.Cancel();
+        tab.Session?.CancelActivity();
+    }
 
     // Include the two standby tools even when their rail buttons haven't been used yet.
     private IEnumerable<MainViewModel> LiveTools() =>
@@ -27,7 +58,7 @@ public partial class MainViewModel
             IsConnected = IsConnected,
             ConnectionSummary = ConnectionSummary,
             DocumentCollections = DocumentCollections,
-            IsBusy = IsBusy,
+            IsBusy = IsProjectBusy,
             AllowWrites = AllowWrites,
             DetailTabIndex = DetailTabIndex
         };

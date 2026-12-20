@@ -193,11 +193,11 @@ public partial class MainViewModel : ObservableObject
 
     private CancellationTokenSource? _previewCts;
 
-    private async Task LoadCollectionPreviewAsync()
+    private async Task LoadCollectionPreviewAsync(CancellationToken ct)
     {
         _previewCts?.Cancel();
         _previewCts?.Dispose();
-        var cts = _previewCts = new CancellationTokenSource();
+        var cts = _previewCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _collectionPreview = [];
         ShowCollectionPreview();
         if (!IsConnected || SelectedBucket is null || SelectedScope is null || SelectedCollection is null) return;
@@ -380,11 +380,11 @@ public partial class MainViewModel : ObservableObject
 
     private CancellationTokenSource? _summaryCts;
 
-    private async Task LoadCollectionSummaryAsync()
+    private async Task LoadCollectionSummaryAsync(CancellationToken ct)
     {
         _summaryCts?.Cancel();
         _summaryCts?.Dispose();
-        var cts = _summaryCts = new CancellationTokenSource();
+        var cts = _summaryCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
         if (!IsConnected || SelectedBucket is null || SelectedScope is null || SelectedCollection is null)
         {
@@ -395,7 +395,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             CollectionSummary = "Counting documents…";
-            var count = await _couchbase.CountDocumentsAsync(SelectedBucket, SelectedScope.Name, SelectedCollection);
+            var count = await _couchbase.CountDocumentsAsync(SelectedBucket, SelectedScope.Name, SelectedCollection, cts.Token);
             if (!cts.IsCancellationRequested) CollectionSummary = $"{count:N0} documents";
         }
         catch (Exception ex)
@@ -538,6 +538,11 @@ public partial class MainViewModel : ObservableObject
         var coverage = scan is null ? "the whole collection" : $"the first {scan:N0} documents";
         var checkpointPath = ExportState.CheckpointPath(bucket, scope, collection, discriminator, scan, _projectDirectory);
 
+        if (Shell.LiveTools().Any(t => string.Equals(t._checkpoint, checkpointPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            Report("Another tab is using this Deep load checkpoint.", StatusKind.Error);
+            return;
+        }
         var state = ExportState.Load(checkpointPath);
         if (state is not null)
         {
@@ -568,6 +573,7 @@ public partial class MainViewModel : ObservableObject
         state.ParallelReads = _options.EffectiveParallelReads;
         state.PauseBetweenPages = _options.EffectivePause;
         ClearLoaded();
+        _checkpoint = checkpointPath;
         await RunGuarded($"Loading '{collection}'…", async ct =>
         {
             var count = await _couchbase.CountDocumentsAsync(bucket, scope, collection, ct);
@@ -596,7 +602,12 @@ public partial class MainViewModel : ObservableObject
                 cancelled = true;
             }
 
-            var countNow = await _couchbase.CountDocumentsAsync(bucket, scope, collection);
+            var countNow = count;
+            if (!cancelled)
+            {
+                try { countNow = await _couchbase.CountDocumentsAsync(bucket, scope, collection, ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { cancelled = true; }
+            }
             _report = state.BuildReport(countNow);
             _loaded = state;
             HasLoaded = true;
@@ -1593,9 +1604,10 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CancelQueryCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunQueryCommand))]
     private bool _isQueryRunning;
 
-    private CancellationTokenSource? _queryCts;
+
 
     private void OnQueryEditorChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -1762,9 +1774,10 @@ public partial class MainViewModel : ObservableObject
     /// <see cref="AllowWrites"/> is on, and then only after the confirm card (see
     /// MainViewModel.QueryRun.cs) has shown the statement and the cluster it is about to change.
     /// </summary>
-    [RelayCommand(CanExecute = nameof(CanRunQuery))]
+    [RelayCommand(CanExecute = nameof(CanRunQuery), AllowConcurrentExecutions = true)]
     private async Task RunQueryAsync()
     {
+        if (!CanRunQuery()) return;
         var statement = CurrentStatement;
         if (StatementClassifier.Classify(statement) == QueryKind.Read)
         {
@@ -1777,37 +1790,42 @@ public partial class MainViewModel : ObservableObject
 
     private async Task ExecuteQueryAsync(string statement, bool readOnly)
     {
-        _queryCts?.Cancel();
-        _queryCts?.Dispose();
-        _queryCts = new CancellationTokenSource();
-        var ct = _queryCts.Token;
-
-        IsBusy = true;
+        var page = _page;
+        if (page.Running || IsProjectBusy || !IsConnected) return;
+        using var cancellation = new CancellationTokenSource();
+        var ct = cancellation.Token;
+        page.Cancellation = cancellation;
+        SetRunning(page, true);
         IsQueryRunning = true;
-        Report(readOnly ? "Running query…" : "Running write…", StatusKind.Busy);
+        void QueryStatus(string message, StatusKind level)
+        {
+            page.Message = message;
+            page.Level = level;
+            if (CurrentTab == page) Report(message, level);
+        }
+        QueryStatus(readOnly ? "Running query…" : "Running write…", StatusKind.Busy);
         var started = DateTime.Now;
         var watch = Stopwatch.StartNew();
         var runStatus = "Failed";
-        var page = _page;
-        page.Running = true;
         var preferTable = QueryRows.Count == 0 || ShowQueryTable;
         var output = new QueryOutput(Hint: "Running…", Target: ConnectionSummary, Session: _session);
         ApplyOutput(output);
         try
         {
             var outcome = await _couchbase.RunQueryAsync(statement, readOnly, ct);
+            ct.ThrowIfCancellationRequested();
             runStatus = DescribeOutcome(outcome, readOnly);
             output = output with
             {
                 Json = outcome.Json, Rows = outcome.Rows, Count = outcome.Count, Summary = runStatus,
                 Table = preferTable && outcome.Rows.Count > 0, Statement = statement, Hint = "No rows returned."
             };
-            Report(readOnly
+            QueryStatus(readOnly
                     ? $"Query complete — {outcome.Count} row(s)."
                     : $"Write complete — {outcome.MutationCount?.ToString("N0") ?? "?"} document(s) changed.",
                 StatusKind.Ok);
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is OperationCanceledException || ct.IsCancellationRequested)
         {
             runStatus = "Cancelled";
             output = output with
@@ -1815,7 +1833,7 @@ public partial class MainViewModel : ObservableObject
                 Hint = readOnly ? "Query cancelled." : "Write cancelled locally. Check the cluster before retrying."
             };
             // Cancelling only stops the wait here; a write the server already started can finish.
-            Report(readOnly
+            QueryStatus(readOnly
                     ? "Query cancelled."
                     : "Write cancelled here — the cluster may still have applied some or all of it. Check before running it again.",
                 readOnly ? StatusKind.Idle : StatusKind.Error);
@@ -1828,14 +1846,14 @@ public partial class MainViewModel : ObservableObject
                        ExceptionReport.Describe(ex),
                 Statement = statement
             };
-            Report(readOnly ? "Query failed." : "Write failed.", StatusKind.Error);
+            QueryStatus(readOnly ? "Query failed." : "Write failed.", StatusKind.Error);
         }
         finally
         {
             // The user can edit another tab while the cluster is working.
-            page.Running = false;
-            IsQueryRunning = false;
-            IsBusy = false;
+            page.Cancellation = null;
+            SetRunning(page, false);
+            if (page == _page) IsQueryRunning = false;
             if (page == _page) ApplyOutput(output);
             else { page.Output = output; page.Row = 0; }
             RememberRun(statement, started, watch, runStatus, output);
@@ -1843,11 +1861,11 @@ public partial class MainViewModel : ObservableObject
     }
 
     private bool CanRunQuery() =>
-        IsConnected && !IsBusy && !IsWriteConfirmVisible &&
+        IsConnected && !IsProjectBusy && !IsQueryRunning && !IsWriteConfirmVisible &&
         !string.IsNullOrWhiteSpace(CurrentStatement);
 
     [RelayCommand(CanExecute = nameof(CanCancelQuery))]
-    private void CancelQuery() => _queryCts?.Cancel();
+    private void CancelQuery() => CancelTab(_page);
 
     private bool CanCancelQuery() => IsQueryRunning;
 
@@ -1875,16 +1893,26 @@ public partial class MainViewModel : ObservableObject
         Classes.Clear();
         ClearSchema();
 
-        _schemaScopesLoaded = value is null ? Task.CompletedTask : RunGuarded("Loading scopes…", async () =>
+        _schemaScopesLoaded = value is null ? Task.CompletedTask : RunGuarded("Loading scopes…", async ct =>
         {
-            var scopes = await _couchbase.GetScopesAsync(value);
+            IReadOnlyList<ScopeInfo> scopes;
+            try
+            {
+                scopes = await _couchbase.GetScopesAsync(value, ct);
+                ct.ThrowIfCancellationRequested();
+            }
+            catch when (ct.IsCancellationRequested)
+            {
+                SelectedBucket = null;
+                throw;
+            }
             foreach (var s in scopes) Scopes.Add(s);
 
             // The first scope of the bucket, passing over Couchbase's own _default and _system
             // when the bucket has scopes of its own: those are the ones worth looking at.
             SelectedScope = Scopes.FirstOrDefault(sc => !sc.Name.StartsWith('_')) ?? Scopes.FirstOrDefault();
             Report($"{Scopes.Count} scope(s) in '{value}'.", StatusKind.Ok);
-        });
+        }, cancellable: true);
     }
 
     partial void OnSelectedScopeChanged(ScopeInfo? value)
@@ -1907,13 +1935,17 @@ public partial class MainViewModel : ObservableObject
         // CouchbaseService.GetClassesAsync.)
         DiscriminatorFields.Clear();
         _summaryCts?.Cancel();
+        _previewCts?.Cancel();
+        _collectionPreview = [];
+        ShowCollectionPreview();
         CollectionSummary = "";
         if (value is null) return;
 
-        _ = RunGuarded("Loading fields…", async () =>
+        _ = RunGuarded("Loading fields…", async ct =>
         {
             var fields = await _couchbase.GetCollectionFieldsAsync(
-                SelectedBucket!, SelectedScope!.Name, value);
+                SelectedBucket!, SelectedScope!.Name, value, cancellationToken: ct);
+            ct.ThrowIfCancellationRequested();
             var topLevel = fields
                 .Where(f => !f.Name.Contains('.'))
                 .GroupBy(f => f.Name, StringComparer.Ordinal)
@@ -1922,10 +1954,15 @@ public partial class MainViewModel : ObservableObject
                 .ToList();
             foreach (var f in topLevel) DiscriminatorFields.Add(f.Name);
             ExportDateField = GuessDateField(topLevel.Select(f => f.Name)) ?? "createdts";
-            _ = LoadCollectionSummaryAsync();
-            _ = LoadCollectionPreviewAsync();
+            await Task.WhenAll(LoadCollectionSummaryAsync(ct), LoadCollectionPreviewAsync(ct));
+            if (ct.IsCancellationRequested)
+            {
+                CollectionSummary = "";
+                ShowCollectionPreview();
+                ct.ThrowIfCancellationRequested();
+            }
             Report($"{DiscriminatorFields.Count} field(s) available as discriminator.", StatusKind.Ok);
-        });
+        }, cancellable: true);
     }
 
     partial void OnSelectedFieldChanged(FieldInfo? value)
@@ -1946,7 +1983,12 @@ public partial class MainViewModel : ObservableObject
 
     private void Report(string message, StatusKind level)
     {
-        _owner?.Report(message, level);
+        if (_liveTab != null)
+        {
+            _liveTab.Message = message;
+            _liveTab.Level = level;
+            if (Shell.CurrentTab == _liveTab) Shell.Report(message, level);
+        }
         Status = message;
         StatusLevel = level;
     }
@@ -2020,17 +2062,21 @@ public partial class MainViewModel : ObservableObject
         RunGuarded(busyMessage, _ => action(), cancellable: false);
 
     /// <summary>
-    /// Runs one operation at a time. After a moment the activity line under the picker shows what
+    /// Runs one operation in this session. After a moment the activity line under the picker shows what
     /// it is doing (updated through <see cref="SetActivity"/>) and the elapsed time, so a long query
     /// never looks like nothing is happening; <paramref name="cancellable"/> adds a Cancel button
     /// that cancels the token handed to <paramref name="action"/>.
     /// </summary>
     private async Task RunGuarded(
-        string busyMessage, Func<CancellationToken, Task> action, bool cancellable, bool showImmediately = false)
+        string busyMessage, Func<CancellationToken, Task> action, bool cancellable, bool showImmediately = false, bool documentWrite = false)
     {
         if (IsBusy) return;
-        Shell.ActivityOwner = this;
-        Shell.IsBusy = true;
+        if (_liveTab != null)
+        {
+            IsBusy = true;
+            Shell.SetRunning(_liveTab, true);
+        }
+        else SetProjectBusy(true);
         Report(busyMessage, StatusKind.Busy);
 
         _activityCts = new CancellationTokenSource();
@@ -2062,7 +2108,9 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
-            Report("Cancelled.", StatusKind.Idle);
+            if (documentWrite)
+                Report("Request cancelled locally. Verify the document on the cluster before retrying.", StatusKind.Error);
+            else Report("Cancelled.", StatusKind.Idle);
         }
         catch (Exception ex)
         {
@@ -2073,6 +2121,7 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
+            _checkpoint = null;
             _activityTimer?.Stop();
             _activityTimer = null;
             _activityClock = null;
@@ -2082,8 +2131,12 @@ public partial class MainViewModel : ObservableObject
             ActivityPercent = null;
             _activityCts?.Dispose();
             _activityCts = null;
-            Shell.IsBusy = false;
-            Shell.ActivityOwner = null;
+            if (_liveTab != null)
+            {
+                IsBusy = false;
+                Shell.SetRunning(_liveTab, false);
+            }
+            else SetProjectBusy(false);
         }
     }
 }

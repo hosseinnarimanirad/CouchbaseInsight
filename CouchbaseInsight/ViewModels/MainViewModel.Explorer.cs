@@ -63,11 +63,17 @@ public partial class MainViewModel
 
     public async Task NavigateAsync(CatalogResult node, ExplorerDestination destination)
     {
-        if (IsBusy || !CanChangePage) return;
+        if (IsProjectBusy || !CanChangePage) return;
         if (!node.Live)
         {
             var profile = SavedConnections.FirstOrDefault(c => c.Name == node.Connection);
             if (profile is null) return;
+            if (IsBusy && (!SameConnection(_activeSettings, profile.ToSettings()) ||
+                (node.Bucket != null && !Buckets.Contains(node.Bucket))))
+            {
+                Report("Finish or cancel running tabs before changing clusters.", StatusKind.Error);
+                return;
+            }
             if (SelectedConnection == profile) LoadConnectionProfile(profile);
             else SelectedConnection = profile;
             var settings = profile.ToSettings();

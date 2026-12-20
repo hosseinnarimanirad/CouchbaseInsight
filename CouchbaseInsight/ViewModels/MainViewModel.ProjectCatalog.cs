@@ -276,6 +276,7 @@ public partial class MainViewModel
                 SelectedBucket = null;
             SelectedBucket = bucket;
             await _schemaScopesLoaded;
+            if (SelectedBucket != bucket || StatusLevel == StatusKind.Error) return;
 
             var targetScope = Scopes.FirstOrDefault(item => item.Name == result.Scope);
             if (result.Scope is not null && (targetScope is null ||

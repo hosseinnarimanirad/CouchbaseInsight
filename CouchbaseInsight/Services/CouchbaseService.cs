@@ -152,7 +152,7 @@ public class CouchbaseService : ICouchbaseService
     }
 
     public async Task<IReadOnlyList<DocumentRow>> BrowseDocumentsAsync(
-        DocumentCollection collection, string? afterKey, int limit)
+        DocumentCollection collection, string? afterKey, int limit, CancellationToken cancellationToken = default)
     {
         var target = Keyspace(collection.Bucket, collection.Scope, collection.Name);
         var statement =
@@ -160,12 +160,12 @@ public class CouchbaseService : ICouchbaseService
             (afterKey is null ? "" : "WHERE META(d).id > $after ") +
             "ORDER BY META(d).id LIMIT $limit";
         var options = new QueryOptions().Readonly(true)
-            .ScanConsistency(QueryScanConsistency.RequestPlus).Parameter("limit", limit);
+            .CancellationToken(cancellationToken).ScanConsistency(QueryScanConsistency.RequestPlus).Parameter("limit", limit);
         if (afterKey is not null) options.Parameter("after", afterKey);
 
         var result = await EnsureConnected().QueryAsync<JsonElement>(statement, options);
         var documents = new List<DocumentRow>();
-        await foreach (var row in result)
+        await foreach (var row in result.WithCancellation(cancellationToken))
             documents.Add(ReadDocumentRow(row));
         return documents;
     }
@@ -193,18 +193,20 @@ public class CouchbaseService : ICouchbaseService
         }
     }
 
-    public async Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document)
+    public async Task<DocumentRow> InsertDocumentAsync(DocumentCollection collection, string key, JsonElement document, CancellationToken cancellationToken = default)
     {
         var target = await GetCollectionAsync(collection);
-        var result = await target.InsertAsync(key, document);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = await target.InsertAsync(key, document, options => options.CancellationToken(cancellationToken));
         return new DocumentRow(key, document, 0, result.Cas);
     }
 
-    public async Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas)
+    public async Task RemoveDocumentAsync(DocumentCollection collection, string key, ulong cas, CancellationToken cancellationToken = default)
     {
         if (cas == 0) throw new ArgumentOutOfRangeException(nameof(cas));
         var target = await GetCollectionAsync(collection);
-        await target.RemoveAsync(key, options => options.Cas(cas));
+        cancellationToken.ThrowIfCancellationRequested();
+        await target.RemoveAsync(key, options => options.Cas(cas).CancellationToken(cancellationToken));
     }
 
     private async Task<ICouchbaseCollection> GetCollectionAsync(DocumentCollection collection)
@@ -221,7 +223,7 @@ public class CouchbaseService : ICouchbaseService
         var result = await cluster.QueryAsync<long>(
             $"SELECT RAW COUNT(*) FROM {Keyspace(bucket, scope, collection)}",
             new QueryOptions().CancellationToken(cancellationToken));
-        await foreach (var n in result) return n;
+        await foreach (var n in result.WithCancellation(cancellationToken)) return n;
         return 0;
     }
 

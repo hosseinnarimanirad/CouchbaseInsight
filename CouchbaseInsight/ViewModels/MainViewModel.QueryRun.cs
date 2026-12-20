@@ -66,7 +66,7 @@ public partial class MainViewModel
     }
 
     // Enabled only while the card shows, so the window-wide Escape binding passes the key on otherwise.
-    [RelayCommand(CanExecute = nameof(IsWriteConfirmVisible))]
+    [RelayCommand(CanExecute = nameof(IsWriteConfirmVisible), AllowConcurrentExecutions = true)]
     private async Task ConfirmWriteAsync()
     {
         if (!IsWriteConfirmVisible) return;

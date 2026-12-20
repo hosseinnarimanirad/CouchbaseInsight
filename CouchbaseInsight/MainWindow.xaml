@@ -521,17 +521,33 @@
                                     <TextBlock FontFamily="{StaticResource Font.Icons}" Text="{Binding Glyph}" VerticalAlignment="Center"
                                                Margin="0,0,7,0" Foreground="{DynamicResource Brush.Info}" />
                                     <TextBlock Text="{Binding Title}" VerticalAlignment="Center" MaxWidth="156" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
-                                    <TextBlock Text="  Running…" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Info}"
-                                               Visibility="{Binding Running, Converter={StaticResource BoolVis}}" />
+                                    <Button Content="Cancel" Margin="8,0,0,0" Style="{StaticResource Button.Small}"
+                                            Foreground="{DynamicResource Brush.Danger}" CommandParameter="{Binding}"
+                                            Command="{Binding DataContext.CancelTabCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            ToolTip="{Binding Title, StringFormat='Cancel operation in {0}'}"
+                                            Visibility="{Binding Running, Converter={StaticResource BoolVis}}" />
                                     <Button Content="&#xE711;" CommandParameter="{Binding}" Width="23" Height="23" MinHeight="0"
                                             FontSize="10" Margin="9,0,0,0" ToolTip="Close tab" AutomationProperties.Name="Close tab"
                                             Style="{StaticResource Button.Icon}"
+                                            Visibility="{Binding Running, Converter={StaticResource NotBoolVis}}"
                                             Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </DockPanel>
+                <Border DockPanel.Dock="Top" Background="{DynamicResource Brush.AccentSoft}" Padding="10,5"
+                        DataContext="{Binding CurrentTab.Session}"
+                        Visibility="{Binding IsActivityCancellable, Converter={StaticResource BoolVis}, FallbackValue=Collapsed}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Cancel" Style="{StaticResource Button.Small}"
+                                Command="{Binding CancelActivityCommand}" Margin="8,0,0,0" />
+                        <ProgressBar DockPanel.Dock="Right" Width="100" Height="5" Value="{Binding ActivityPercent, TargetNullValue=0}"
+                                     Visibility="{Binding HasActivityPercent, Converter={StaticResource BoolVis}}" />
+                        <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"
+                                   VerticalAlignment="Center" Margin="0,0,8,0" />
+                    </DockPanel>
+                </Border>
                 <TabControl SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}" SelectionChanged="WorkspaceTabs_OnSelectionChanged">
                     <TabControl.Template>
                         <ControlTemplate TargetType="TabControl">
@@ -839,6 +855,15 @@
                     <!-- ===================== Schema explorer ==================== -->
                     <TabItem DataContext="{Binding SchemaSession}" Header="Schema explorer" Tag="&#xE8FD;">
                         <DockPanel>
+                            <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                                <Setter Property="IsEnabled" Value="False" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
                         <!-- Keyspace picker: the Schema explorer's own path down to the documents being read, and what to do with them.
                              Row 1 is the path and the actions; row 2 is how much of it is read and how big it is;
                              the activity lines below appear only while something long is running. -->
@@ -846,15 +871,6 @@
                                 Margin="0,0,0,6">
                             <StackPanel>
                             <Grid>
-                                <Grid.Style>
-                                    <Style TargetType="Grid">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsBusy}" Value="True">
-                                                <Setter Property="IsEnabled" Value="False" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Grid.Style>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" MinWidth="120" />
                                     <ColumnDefinition Width="Auto" />
@@ -1746,7 +1762,7 @@
         <!-- ===================== Loading overlay ======================= -->
         <!-- While a load runs for more than a moment, the window below the title bar is dimmed and
              takes no clicks; this card says what is running, how far it is, and offers Cancel. -->
-        <Grid Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="100" DataContext="{Binding ActivityOwner}"
+        <Grid Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="100"
               Visibility="{Binding IsActivityVisible, FallbackValue=Collapsed, Converter={StaticResource BoolVis}}">
             <Border Background="{DynamicResource Brush.Window}" Opacity="0.72" />
             <Border Style="{StaticResource Card}" Width="460" Padding="20,18"
@@ -1824,6 +1840,35 @@
                            Text="Read only" Visibility="{Binding AllowWrites, Converter={StaticResource NotBoolVis}}" />
                 <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Warn}"
                            Text="Writes enabled" Visibility="{Binding AllowWrites, Converter={StaticResource BoolVis}}" />
+                <Button DockPanel.Dock="Right" Margin="8,1" Click="QueryMenu_Click"
+                        Content="{Binding RunningTabs.Count}" ContentStringFormat="{}{0} running ▴"
+                        ToolTip="Cancel a running tab" AutomationProperties.Name="Running operations">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Small}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding RunningTabs.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Button.ContextMenu>
+                        <ContextMenu Placement="Top" Background="{DynamicResource Brush.Surface}"
+                                     Foreground="{DynamicResource Brush.Text}"
+                                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                     ItemsSource="{Binding RunningTabs}">
+                            <ContextMenu.ItemContainerStyle>
+                                <Style TargetType="MenuItem">
+                                    <Setter Property="Header" Value="{Binding Title}" />
+                                    <Setter Property="HeaderStringFormat" Value="Cancel {0}" />
+                                    <Setter Property="ToolTip" Value="{Binding Description}" />
+                                    <Setter Property="CommandParameter" Value="{Binding}" />
+                                    <Setter Property="Command" Value="{Binding DataContext.CancelTabCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                </Style>
+                            </ContextMenu.ItemContainerStyle>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
                 <ProgressBar DockPanel.Dock="Right" Style="{StaticResource Busy}"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolVis}}" />
 

@@ -28,7 +28,7 @@ public partial class MainViewModel
     [ObservableProperty] private string _selectedDocumentJson = "";
     [ObservableProperty] private string _documentListSummary = "Select a collection to browse or find a document.";
 
-    private bool CanLoadDocumentCollections() => IsConnected && !IsBusy;
+    private bool CanLoadDocumentCollections() => IsConnected && !IsBusy && !Shell.IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanLoadDocumentCollections))]
     private Task LoadDocumentCollectionsAsync() => _owner?.LoadDocumentCollectionsAsync() ?? RunGuarded("Loading collections…", async () =>
@@ -102,11 +102,7 @@ public partial class MainViewModel
     partial void OnIsBusyChanged(bool value)
     {
         UpdateDocumentCommands();
-        foreach (var tool in LiveTools())
-        {
-            tool.IsBusy = value;
-            tool._liveTab!.Running = value && ActivityOwner == tool;
-        }
+        foreach (var tool in LiveTools()) tool.LoadDocumentCollectionsCommand.NotifyCanExecuteChanged();
     }
     partial void OnAllowWritesChanged(bool value)
     {
@@ -141,7 +137,7 @@ public partial class MainViewModel
         SelectedDocument = documents.FirstOrDefault();
     }
 
-    private bool CanBrowseDocuments() => CanLoadDocumentCollections() && SelectedDocumentCollection is not null;
+    private bool CanBrowseDocuments() => IsConnected && !IsBusy && SelectedDocumentCollection is not null;
     private bool CanFindDocument() => CanBrowseDocuments() && DocumentKey.Length > 0;
     private bool CanPreviousDocumentPage() => CanBrowseDocuments() && _previousDocumentPages.Count > 0;
     private bool CanNextDocumentPage() => CanBrowseDocuments() && _nextDocumentPage is not null;
@@ -177,10 +173,11 @@ public partial class MainViewModel
     }
 
     private Task LoadDocumentPageAsync(string? afterKey, Action updateHistory) =>
-        RunGuarded("Browsing documents…", async () =>
+        RunGuarded("Browsing documents…", async ct =>
         {
             var documents = await _couchbase.BrowseDocumentsAsync(
-                SelectedDocumentCollection!, afterKey, DocumentPageSize + 1);
+                SelectedDocumentCollection!, afterKey, DocumentPageSize + 1, ct);
+            ct.ThrowIfCancellationRequested();
             updateHistory();
             _documentPageStart = afterKey;
             _nextDocumentPage = documents.Count > DocumentPageSize ? documents[DocumentPageSize - 1].Key : null;
@@ -189,19 +186,20 @@ public partial class MainViewModel
             ShowDocuments(documents.Take(DocumentPageSize).ToArray());
             DocumentListSummary = DocumentPageSummary();
             Report($"Showing documents in {SelectedDocumentCollection!.Path}.", StatusKind.Ok);
-        });
+        }, cancellable: true);
 
     private string DocumentPageSummary() => DocumentRows.Count == 0
         ? "No documents on this page."
         : $"Page {_previousDocumentPages.Count + 1} · {DocumentRows.Count} document(s)";
 
     [RelayCommand(CanExecute = nameof(CanFindDocument))]
-    private Task FindDocumentAsync() => RunGuarded("Finding document by ID…", FindSelectedDocumentAsync);
+    private Task FindDocumentAsync() => RunGuarded("Finding document by ID…", FindSelectedDocumentAsync, cancellable: true);
 
-    private async Task FindSelectedDocumentAsync()
+    private async Task FindSelectedDocumentAsync(CancellationToken ct)
     {
         var key = DocumentKey;
-        var document = await _couchbase.GetDocumentAsync(SelectedDocumentCollection!, key);
+        var document = await _couchbase.GetDocumentAsync(SelectedDocumentCollection!, key, ct);
+        ct.ThrowIfCancellationRequested();
         ShowDocumentSearch(document);
         Report(DocumentListSummary, document is null ? StatusKind.Idle : StatusKind.Ok);
     }
@@ -224,7 +222,7 @@ public partial class MainViewModel
     {
         var collection = SelectedDocumentCollection!;
         var window = new DocumentDraftWindow(title, $"{ConnectionSummary} · {collection.Path}", json,
-            (key, document) => SaveDocumentDraftAsync(collection, key, document))
+            (key, document) => SaveDocumentDraftAsync(collection, key, document), CancelActivity)
         {
             Owner = Application.Current.MainWindow
         };
@@ -237,12 +235,12 @@ public partial class MainViewModel
             return "The selected collection or write access changed. Reopen the editor to continue.";
 
         string? error = null;
-        await RunGuarded("Creating document…", async () =>
+        await RunGuarded("Creating document…", async ct =>
         {
             DocumentRow inserted;
             try
             {
-                inserted = await _couchbase.InsertDocumentAsync(collection, key, document);
+                inserted = await _couchbase.InsertDocumentAsync(collection, key, document, ct);
             }
             catch (DocumentExistsException)
             {
@@ -254,7 +252,7 @@ public partial class MainViewModel
             DocumentKey = key;
             ShowDocumentSearch(inserted);
             Report($"Created document '{key}'.", StatusKind.Ok);
-        });
+        }, cancellable: true, documentWrite: true);
         return error ?? (StatusLevel == StatusKind.Error ? Status : null);
     }
 
@@ -268,11 +266,11 @@ public partial class MainViewModel
             "Delete document", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
 
-        await RunGuarded("Deleting document…", async () =>
+        await RunGuarded("Deleting document…", async ct =>
         {
             try
             {
-                await _couchbase.RemoveDocumentAsync(collection, document.Key, document.Cas);
+                await _couchbase.RemoveDocumentAsync(collection, document.Key, document.Cas, ct);
             }
             catch (CasMismatchException)
             {
@@ -288,7 +286,7 @@ public partial class MainViewModel
 
             RemoveDocumentFromResults(document.Key);
             Report($"Deleted document '{document.Key}'.", StatusKind.Ok);
-        });
+        }, cancellable: true, documentWrite: true);
     }
 
     private void RemoveDocumentFromResults(string key)

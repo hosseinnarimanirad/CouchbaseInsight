@@ -10,10 +10,14 @@ public partial class DocumentDraftWindow : Window
     private readonly Func<string, JsonElement, Task<string?>> _save;
     private bool _saving;
 
-    internal DocumentDraftWindow(string title, string target, string json, Func<string, JsonElement, Task<string?>> save)
+    internal DocumentDraftWindow(string title, string target, string json, Func<string, JsonElement, Task<string?>> save, Action cancel)
     {
         InitializeComponent();
         _save = save;
+        CancelButton.Click += (_, _) =>
+        {
+            if (_saving) cancel();
+        };
         Title = title;
         TargetText.Text = target;
         BodyEditor.Text = json;
@@ -70,7 +74,8 @@ public partial class DocumentDraftWindow : Window
         _saving = saving;
         KeyBox.IsReadOnly = saving;
         BodyEditor.IsReadOnly = saving;
-        CancelButton.IsEnabled = !saving;
+        CancelButton.IsCancel = !saving;
+        CancelButton.Content = saving ? "Cancel request" : "Cancel";
         SaveButton.IsEnabled = !saving;
         SaveButton.Content = saving ? "Creating…" : "Create";
     }

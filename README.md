@@ -146,8 +146,8 @@ last selected tab of each kind. Project catalog and Find by ID each reuse one ta
 Each Documents tab keeps its collection, page history, search key, selected document and
 Table/JSON view. Use the collection dropdown to change the current tab. Each Schema tab
 keeps its selection, filters, scan settings and analysis. Closing a live tab releases its
-results. All tabs share the active project connection, write switch and foreground operation
-limit. Reconnecting clears live data. On restart, live tabs reopen without connecting or
+results. All tabs share the active project connection and write switch.
+Reconnecting clears live data. On restart, live tabs reopen without connecting or
 fetching data. Choose a collection after connecting.
 The dock keeps Explorer above Saved queries or History. Drag the divider to resize them.
 Select a collection for Query, Docs and Schema actions. In Documents, **Collections**
@@ -176,8 +176,14 @@ in Explorer, Project catalog or Documents to browse it, inspect its schema or pr
 Opening a cached path can connect to its saved profile. Browsing documents reads the first page.
 
 **Tabs.** Each query keeps its own text, undo history, caret, builder, result and selected row.
-You can edit another tab while a query runs. One execution runs at a time and Cancel applies
-to the tab marked Running. Switching tabs can select the saved profile that owns the query.
+Query, Documents and Schema tabs can run at the same time. Each tab runs one operation.
+Use **Cancel** on the tab header, including a background tab. The **running** menu in the
+status bar and the command palette also list cancellation actions for all running tabs. In a document draft, **Cancel request** stops the pending
+create request. A cancelled write may already have reached the cluster. Verify the document
+before retrying. Wait for operations to finish or cancel them before switching projects or
+connections. Deep loads that use the same checkpoint file must run separately.
+
+Switching tabs can select the saved profile that owns the query.
 The connected cluster shown in the title bar remains the execution target.
 
 **History.** The 30 most recent runs stay in memory until cleared, project switch or exit.

@@ -162,6 +162,7 @@ public partial class MainViewModel
                 SavedConnections.FirstOrDefault(c => c.Name == ownerName) is { } owner)
                 SelectedConnection = owner;
             _openQuery = SavedQueries.Any(q => q.Id == page.Saved?.Id) ? page.Saved : null;
+            IsQueryRunning = page.Running;
             QueryEditor = page.Editor;
             QueryEditor.PropertyChanged += OnQueryEditorChanged;
             if (IsConnected && QueryEditor.Picker.SelectedBucket == null &&
@@ -251,10 +252,10 @@ public partial class MainViewModel
         SelectedTabIndex = QueryTab;
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task RerunHistoryAsync(HistoryEntry? item)
     {
-        if (item is null || !CanChangePage || !IsConnected || IsBusy) return;
+        if (item is null || !CanChangePage || !IsConnected || IsProjectBusy) return;
         OpenHistory(item);
         if (item.Session != _session || item.Target != ConnectionSummary)
         {

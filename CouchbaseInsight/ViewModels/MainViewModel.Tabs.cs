@@ -13,7 +13,10 @@ public partial class WorkspaceTab(int section, string title, string glyph) : Obs
     public string? Json { get; init; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Description))] private string? _source;
     public string Description => Source ?? Title;
-    internal MainViewModel? Session { get; set; }
+    internal CancellationTokenSource? Cancellation { get; set; }
+    internal string? Message { get; set; }
+    internal StatusKind Level { get; set; }
+    public MainViewModel? Session { get; internal set; }
 }
 
 public partial class MainViewModel
@@ -60,6 +63,8 @@ public partial class MainViewModel
     {
         if (!Tabs.Contains(CurrentTab)) Tabs.Add(CurrentTab);
         OnPropertyChanged(nameof(CurrentTab));
+        if (CurrentTab.Message is { } message) Report(message, CurrentTab.Level);
+        else if (StatusLevel == StatusKind.Busy && !IsProjectBusy) Report("Ready.", StatusKind.Idle);
     }
 
     [RelayCommand]
@@ -94,7 +99,7 @@ public partial class MainViewModel
 
         if (tab.Session is { } session)
         {
-            if (ActivityOwner == session)
+            if (tab.Running)
             {
                 Report("Wait for this tab to finish or cancel its operation before closing.", StatusKind.Busy);
                 return;
