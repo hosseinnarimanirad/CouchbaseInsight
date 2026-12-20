@@ -478,16 +478,19 @@
                                 <TextBlock Text="HISTORY" Style="{StaticResource NavigatorHeading}" />
                             </DockPanel>
                         </Border>
-                        <Button DockPanel.Dock="Bottom" Content="Clear history" Command="{Binding ClearHistoryCommand}" Margin="8" />
-                        <TextBlock DockPanel.Dock="Top" Margin="10,8" Style="{StaticResource Text.Caption}"
-                                   Text="Last 30 runs · Double-click to open" TextWrapping="Wrap" />
+                        <Button DockPanel.Dock="Bottom" Content="Clear history" ToolTip="Clear all runs in this project, including filtered-out runs" Command="{Binding ClearHistoryCommand}" Margin="8" />
+                        <TextBox x:Name="HistorySearch" DockPanel.Dock="Top" Margin="9,8,9,4"
+                                 Style="{StaticResource TextBox.Search}" Tag="Search history"
+                                 AutomationProperties.Name="Search query history"
+                                 ToolTip="Search the last 30 runs by SQL, variables, connection, date or outcome. Double-click a run to open it."
+                                 Text="{Binding HistoryFilter, UpdateSourceTrigger=PropertyChanged}" />
                         <Grid>
-                            <ListBox ItemsSource="{Binding History}" Style="{StaticResource EntryList}" Template="{StaticResource WorkspaceList}" AutomationProperties.Name="Query history"
+                            <ListBox x:Name="HistoryList" ItemsSource="{Binding HistoryView}" Style="{StaticResource EntryList}" Template="{StaticResource WorkspaceList}" AutomationProperties.Name="Query history"
                                      MouseDoubleClick="History_DoubleClick">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Margin="0,4">
-                                            <TextBlock Text="{Binding Caption}" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Caption}" ToolTip="{Binding Caption}" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Preview}" Style="{StaticResource Text.Mono}" TextTrimming="CharacterEllipsis"
                                                        ToolTip="{Binding Statement}" Margin="0,4" />
                                             <TextBlock Text="{Binding Outcome}" Foreground="{DynamicResource Brush.Info}" />
@@ -503,8 +506,18 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <TextBlock Style="{StaticResource Text.Placeholder}" Text="Run a query to see it here."
-                                       Visibility="{Binding History.Count, Converter={StaticResource ZeroVis}}" />
+                            <TextBlock Visibility="{Binding HasItems, ElementName=HistoryList, Converter={StaticResource NotBoolVis}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Placeholder}">
+                                        <Setter Property="Text" Value="No matching runs. Try another search." />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding History.Count}" Value="0">
+                                                <Setter Property="Text" Value="Run a query to see it here." />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </Grid>
                     </DockPanel>
                 </Border>

@@ -193,6 +193,14 @@ public partial class MainWindow
     {
         vm.ExplorerVisible = true;
         vm.HistoryVisible = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (HistorySearch.IsVisible && DataContext == vm)
+            {
+                HistorySearch.Focus();
+                HistorySearch.SelectAll();
+            }
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void ShowPalette(MainViewModel vm)

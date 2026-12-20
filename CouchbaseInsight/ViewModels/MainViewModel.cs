@@ -75,6 +75,7 @@ public partial class MainViewModel : ObservableObject
             SelectedConnection = SavedConnections[0];
         RestorePages();
         InitTabs();
+        InitHistory();
     }
 
     // ---- Saved connections ----

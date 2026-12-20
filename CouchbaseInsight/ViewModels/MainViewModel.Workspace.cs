@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Windows.Data;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -46,7 +48,7 @@ public sealed record HistoryEntry(DateTime Started, string Target, string Statem
     internal int Session { get; init; }
     internal Guid RunId { get; } = Guid.NewGuid();
     internal HistoryTarget? Connection { get; init; }
-    public string Caption => $"{Started:HH:mm:ss}  ·  {Target}  ·  {Milliseconds:N0} ms";
+    public string Caption => $"{Started:yyyy-MM-dd HH:mm:ss}  ·  {Target}  ·  {Milliseconds:N0} ms";
     public string Preview => Statement.ReplaceLineEndings(" ");
 }
 
@@ -110,6 +112,33 @@ public partial class MainViewModel
 
     public ObservableCollection<QueryPage> Pages { get; } = [];
     public ObservableCollection<HistoryEntry> History { get; } = [];
+    private QueryHistoryStore? _historyStore;
+    public ICollectionView HistoryView { get; private set; } = null!;
+    [ObservableProperty] private string _historyFilter = "";
+
+    private void InitHistory()
+    {
+        HistoryView = CollectionViewSource.GetDefaultView(History);
+        HistoryView.Filter = value => value is HistoryEntry entry &&
+            (Matches(entry.Statement, HistoryFilter) || Matches(entry.Caption, HistoryFilter) ||
+             Matches(entry.Outcome, HistoryFilter) || Matches(entry.Variables, HistoryFilter) ||
+             Matches(entry.Connection?.Username, HistoryFilter));
+        if (_projectDirectory == null) return;
+        _historyStore = new QueryHistoryStore(_projectDirectory);
+        try
+        {
+            var entries = _historyStore.Load(out var skipped);
+            foreach (var entry in entries) History.Add(entry);
+            if (skipped > 0) Report($"Could not read {skipped} history entries.", StatusKind.Error);
+        }
+        catch (Exception ex) when (QueryHistoryStore.IsStorageError(ex))
+        {
+            Report($"Could not load query history. {ex.Message}", StatusKind.Error);
+        }
+    }
+
+    partial void OnHistoryFilterChanged(string value) => HistoryView.Refresh();
+
     private QueryPage _page = null!;
     private bool _changingPage;
     private int _session, _resultSession, _nextPage;
@@ -264,11 +293,26 @@ public partial class MainViewModel
         };
         page.HistoryRun = entry.RunId;
         History.Insert(0, entry);
-        if (History.Count > 30) History.RemoveAt(History.Count - 1);
+        if (History.Count > QueryHistoryStore.Limit) History.RemoveAt(History.Count - 1);
+        try { _historyStore?.Append(entry); }
+        catch (Exception ex) when (QueryHistoryStore.IsStorageError(ex))
+        {
+            Report($"Could not save query history. {ex.Message}", StatusKind.Error);
+        }
     }
 
     [RelayCommand]
-    private void ClearHistory() => History.Clear();
+    private void ClearHistory()
+    {
+        try { _historyStore?.Clear(); }
+        catch (Exception ex) when (QueryHistoryStore.IsStorageError(ex))
+        {
+            Report($"Could not clear query history. {ex.Message}", StatusKind.Error);
+            return;
+        }
+        History.Clear();
+        HistoryFilter = "";
+    }
 
     internal void GoToHistory(HistoryEntry item)
     {

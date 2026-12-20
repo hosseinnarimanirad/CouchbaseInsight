@@ -165,7 +165,7 @@ a read-only JSON copy while you navigate. Snapshots stay in memory and close on 
 | Ctrl+B | Collapse or reopen the Explorer and library dock. |
 | Ctrl+T / Ctrl+W | Create a query tab / close the active tab. |
 | Ctrl+Tab | Switch to the next open tab. |
-| Ctrl+H | Open this project's session history. |
+| Ctrl+H | Open this project's searchable history. |
 | Ctrl+S | Save the current query. |
 | F2 | Rename an explicit AS alias and its references in the query editor. Enter confirms, Escape cancels and Ctrl+Z undoes the entire rename. |
 | F5 / Ctrl+Enter | Run the current statement. |
@@ -187,7 +187,12 @@ connections. Deep loads that use the same checkpoint file must run separately.
 Switching tabs can select the saved profile that owns the query.
 The connected cluster shown in the title bar remains the execution target.
 
-**History.** The 30 most recent runs stay in memory until cleared, project switch or exit.
+**History.** Each project keeps the 30 most recent completed runs across restarts, including
+failed and cancelled attempts. Press Ctrl+H to search SQL, variables, connection, date
+or outcome. Clear history removes all entries in the current project, even when filtered.
+The project’s history folder stores each run separately with Windows current-user data
+protection. Statements, variable values and retained results can contain sensitive data.
+Project archives exclude history.
 Double-click a history row to return to its unchanged query tab. If that run is no longer
 open or the statement or variables changed, it opens a separate snapshot without execution.
 Open always restores the statement and its result in a new tab without execution. Snapshots are kept
@@ -226,7 +231,7 @@ to the current tab. The suggestion list prioritizes literal arrays. Computed lis
 as [p.id, p.code] stay in the query. Edit the proposed name before extracting.
 Undo reverses the extraction. Missing variables and invalid JSON stop execution.
 
-Variable values travel with saved queries, exports, duplicates and in-memory history.
+Variable values travel with saved queries, exports, duplicates and project history.
 Review them before sharing a query. Avoid storing secrets in variables.
 
 Run and Save use the entire SQL++ statement in the active tab. **Builder** reveals two rows
