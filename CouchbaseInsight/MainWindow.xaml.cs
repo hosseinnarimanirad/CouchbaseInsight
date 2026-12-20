@@ -82,7 +82,9 @@ public partial class MainWindow : Window
     // VM -> PasswordBox: fired when switching saved connections sets Password programmatically.
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.Password) && DataContext is MainViewModel vm)
+        if (e.PropertyName == nameof(MainViewModel.ExplorerVisible) && sender is MainViewModel workspace)
+            SetNavigation(workspace.ExplorerVisible, workspace.Layout);
+        else if (e.PropertyName == nameof(MainViewModel.Password) && DataContext is MainViewModel vm)
             SetPasswordBox(vm.Password);
         else if (e.PropertyName == nameof(MainViewModel.IsBusy) && ProjectCatalogTab.IsSelected)
             Dispatcher.InvokeAsync(OfferProjectCatalogAsync);

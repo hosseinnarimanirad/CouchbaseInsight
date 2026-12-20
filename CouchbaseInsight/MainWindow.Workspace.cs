@@ -12,22 +12,34 @@ public partial class MainWindow
 
     private void PageStrip_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (DataContext is not MainViewModel vm || sender is not ListBox { SelectedItem: QueryPage page } list ||
-            !vm.Pages.Contains(page)) return;
-        vm.ActivatePageCommand.Execute(page);
-        list.ScrollIntoView(vm.ActivePage);
+        if (DataContext is not MainViewModel vm || sender is not ListBox { SelectedItem: WorkspaceTab page } list ||
+            !vm.Tabs.Contains(page)) return;
+        if (vm.CurrentTab != page) vm.SelectTab(page);
+        list.ScrollIntoView(vm.CurrentTab);
     }
 
     private void Workspace_Key(object sender, KeyEventArgs e)
     {
         if (DataContext is not MainViewModel vm || vm.IsWriteConfirmVisible || vm.IsActivityVisible) return;
         var mods = Keyboard.Modifiers;
-        if (e.Key == Key.Escape && vm.ExplorerVisible) vm.ExplorerVisible = false;
+        bool queryKey = e.Key == Key.F5 || (mods == ModifierKeys.Control && e.Key is Key.Enter or Key.S);
+        if (vm.SelectedTabIndex != 0 && queryKey)
+        {
+            e.Handled = true;
+            return;
+        }
+        if (vm.IsConnectionPanelOpen)
+        {
+            if (e.Key == Key.Escape) vm.IsConnectionPanelOpen = false;
+            else if (!queryKey) return;
+        }
+        else if (mods == ModifierKeys.Control && e.Key == Key.Tab)
+            vm.SelectTab(vm.Tabs[(vm.Tabs.IndexOf(vm.CurrentTab) + 1) % vm.Tabs.Count]);
         else if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.P) ShowPalette(vm);
         else if (mods == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.E) vm.ToggleExplorerCommand.Execute(null);
         else if (mods == ModifierKeys.Control && e.Key == Key.B) ToggleNavigation(vm);
         else if (mods == ModifierKeys.Control && e.Key == Key.T) vm.NewQueryCommand.Execute(null);
-        else if (mods == ModifierKeys.Control && e.Key == Key.W && vm.SelectedTabIndex == 0) vm.ClosePageCommand.Execute(null);
+        else if (mods == ModifierKeys.Control && e.Key == Key.W) vm.CloseTabCommand.Execute(vm.CurrentTab);
         else if (mods == ModifierKeys.Control && e.Key == Key.H) ShowHistory(vm);
         else return;
         e.Handled = true;
@@ -61,6 +73,13 @@ public partial class MainWindow
         menu.IsOpen = true;
     }
 
+    private async void PathAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: CatalogResult node, Tag: string action } &&
+            DataContext is MainViewModel vm && Enum.TryParse<ExplorerDestination>(action, out var destination))
+            await vm.NavigateAsync(node, destination);
+    }
+
     private async void Explorer_Open(object sender, MouseButtonEventArgs e)
     {
         if (e.ClickCount != 2 || sender is not FrameworkElement { DataContext: CatalogResult node } ||
@@ -77,6 +96,22 @@ public partial class MainWindow
         await vm.NavigateAsync(node, node.Collection == null ? ExplorerDestination.Schema : ExplorerDestination.Query);
     }
 
+    private void Format_Click(object sender, RoutedEventArgs e) => FormatStatement();
+
+    private void FormatStatement()
+    {
+        if (StatementEditor.IsReadOnly) return;
+        var document = StatementEditor.Document;
+        var formatted = SqlText.FormatClauses(document.Text);
+        if (formatted != document.Text)
+        {
+            int caret = StatementEditor.CaretOffset;
+            document.Replace(0, document.TextLength, formatted);
+            StatementEditor.CaretOffset = Math.Min(caret, document.TextLength);
+        }
+        StatementEditor.Focus();
+    }
+
     private void QueryMenu_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { ContextMenu: { } menu } button) return;
@@ -86,15 +121,28 @@ public partial class MainWindow
 
     private void Panels_Click(object sender, RoutedEventArgs e) => ToggleNavigation((MainViewModel)DataContext);
     private void History_Click(object sender, RoutedEventArgs e) => ShowHistory((MainViewModel)DataContext);
-    private void Saved_Click(object sender, RoutedEventArgs e) => ((MainViewModel)DataContext).HistoryVisible = false;
+    private void Saved_Click(object sender, RoutedEventArgs e)
+    {
+        var vm = (MainViewModel)DataContext;
+        vm.ExplorerVisible = true;
+        vm.HistoryVisible = false;
+    }
+
+    private void DismissConnection(object sender, MouseButtonEventArgs e) =>
+        ((MainViewModel)DataContext).IsConnectionPanelOpen = false;
+
+    private void OpenSaved_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ListBox list && e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(list, source) is ListBoxItem &&
+            DataContext is MainViewModel vm && vm.CanChangePage) vm.SelectedTabIndex = 0;
+    }
     private void Palette_Click(object sender, RoutedEventArgs e) => ShowPalette((MainViewModel)DataContext);
 
     private void ShowHistory(MainViewModel vm)
     {
-        vm.SelectedTabIndex = 0;
-        vm.ExplorerVisible = false;
+        vm.ExplorerVisible = true;
         vm.HistoryVisible = true;
-        if (!_navigation) ToggleNavigation(vm);
     }
 
     private void ShowPalette(MainViewModel vm)
@@ -125,16 +173,16 @@ public partial class MainWindow
         if (vm.CanChangePage)
         {
             Command("New query tab", vm.NewQueryCommand, "Ctrl+T");
-            Command("Close current query tab", vm.ClosePageCommand, "Ctrl+W");
-            foreach (var page in vm.Pages)
-                actions.Add(new("Switch tab  /  " + page.Title, () =>
-                {
-                    vm.SelectedTabIndex = 0;
-                    vm.ActivatePageCommand.Execute(page);
-                }));
+            actions.Add(new("Close current tab", () => vm.CloseTabCommand.Execute(vm.CurrentTab), "Ctrl+W"));
+            foreach (var page in vm.Tabs)
+                actions.Add(new("Switch tab  /  " + page.Title, () => vm.SelectTab(page)));
         }
-        Command("Save query", vm.SaveQueryCommand, "Ctrl+S");
-        Command("Run current query", vm.RunQueryCommand, "F5");
+        if (vm.SelectedTabIndex == 0)
+        {
+            Command("Save query", vm.SaveQueryCommand, "Ctrl+S");
+            Command("Run current query", vm.RunQueryCommand, "F5");
+            actions.Add(new("Format SQL++ clauses", FormatStatement));
+        }
         Command("Cancel query", vm.CancelQueryCommand);
         Command("Copy result JSON", vm.CopyQueryResultCommand);
         Command("Toggle connection form", vm.ToggleConnectionPanelCommand);
@@ -144,42 +192,28 @@ public partial class MainWindow
         var palette = new CommandPalette(actions) { Owner = this };
         if (palette.ShowDialog() == true && DataContext == vm)
         {
-            if (palette.Choice != explorer) vm.ExplorerVisible = false;
             palette.Choice?.Run();
         }
     }
 
-    private void ToggleNavigation(MainViewModel vm)
-    {
-        if (vm.SelectedTabIndex > 2)
-        {
-            vm.ToggleExplorerCommand.Execute(null);
-            return;
-        }
-        vm.ExplorerVisible = false;
-        if (_navigation) RememberWidths(vm.Layout);
-        SetNavigation(!_navigation, vm.Layout);
-    }
+    private void ToggleNavigation(MainViewModel vm) => vm.ExplorerVisible = !vm.ExplorerVisible;
 
-    private void RememberWidths(WorkspaceLayout layout)
+    private void Workbench_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        layout.Saved = SavedWidth.Width.Value;
-        layout.Classes = ClassWidth.Width.Value;
-        layout.Collections = Documents.CollectionWidth.Width.Value;
+        // Reserve the rail, splitter and the minimum usable editor width when shrinking.
+        var columns = Workbench.ColumnDefinitions;
+        SavedWidth.MaxWidth = Math.Clamp(e.NewSize.Width - columns[0].ActualWidth -
+            SavedSplitter.Width - columns[3].MinWidth, 210, 420);
     }
 
     private void SetNavigation(bool visible, WorkspaceLayout layout)
     {
+        if (_navigation && !visible && SavedWidth.Width.Value > 0) layout.Saved = SavedWidth.Width.Value;
+        if (visible && ActualWidth < 1220) Documents.SetBrowser(false);
         _navigation = visible;
-        void Set(ColumnDefinition col, FrameworkElement pane, FrameworkElement splitter, double size, double min)
-        {
-            pane.Visibility = splitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            col.MinWidth = visible ? min : 0;
-            col.Width = new GridLength(visible ? Math.Clamp(size, min, 540) : 0);
-        }
-        Set(SavedWidth, QueryNavigator, SavedSplitter, layout.Saved, 200);
-        Set(ClassWidth, ClassPanel, ClassSplitter, layout.Classes, 280);
-        Set(Documents.CollectionWidth, Documents.CollectionPanel, Documents.CollectionSplitter, layout.Collections, 190);
+        DatabaseDock.Visibility = SavedSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        SavedWidth.MinWidth = visible ? 210 : 0;
+        SavedWidth.Width = new GridLength(visible ? Math.Clamp(layout.Saved, 210, 420) : 0);
     }
 
     private void CaptureLayout(MainViewModel vm)
@@ -187,7 +221,10 @@ public partial class MainWindow
         static double Ratio(GridLength a, GridLength b) => a.Value / Math.Max(.001, a.Value + b.Value);
         var state = vm.Layout;
         state.Navigation = _navigation;
-        if (_navigation) RememberWidths(state);
+        if (_navigation) state.Saved = SavedWidth.Width.Value;
+        state.ExplorerShare = Ratio(ExplorerHeight.Height, LibraryHeight.Height);
+        state.Classes = ClassWidth.Width.Value;
+        state.Collections = Documents.CollectionWidth.Width.Value > 0 ? Documents.CollectionWidth.Width.Value : Documents.BrowserWidth;
         state.Editor = Ratio(EditorHeight.Height, OutputHeight.Height);
         state.Schema = Ratio(ClassHeight.Height, DetailHeight.Height);
         state.Matches = Ratio(MatchHeight.Height, FindHeight.Height);
@@ -200,7 +237,13 @@ public partial class MainWindow
     {
         static GridLength Star(double value) => new(Math.Clamp(value, .05, .95), GridUnitType.Star);
         var state = vm.Layout;
-        SetNavigation(state.Navigation, state);
+        _navigation = false;
+        SetNavigation(vm.ExplorerVisible, state);
+        ExplorerHeight.Height = Star(state.ExplorerShare);
+        LibraryHeight.Height = Star(1 - state.ExplorerShare);
+        ClassWidth.Width = new GridLength(Math.Clamp(state.Classes, 180, 250));
+        Documents.SetBrowser(false);
+        Documents.BrowserWidth = state.Collections;
         EditorHeight.Height = Star(state.Editor);
         OutputHeight.Height = Star(1 - state.Editor);
         ClassHeight.Height = Star(state.Schema);

@@ -12,6 +12,15 @@ public sealed record CatalogResult(
     string? Field = null, string? Types = null)
 {
     public bool Live { get; init; }
+    public bool LiveRoot => Live && Bucket == null;
+    public string Glyph => Kind switch
+    {
+        "Connection" => "\uE968",
+        "Bucket" => "\uE8B7",
+        "Scope" => "\uE8FD",
+        "Collection" => "\uE80A",
+        _ => "\uE943"
+    };
     public string Kind => Field is not null ? "Field" : Collection is not null ? "Collection" :
         Scope is not null ? "Scope" : Bucket is not null ? "Bucket" : "Connection";
 

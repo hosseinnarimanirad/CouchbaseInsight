@@ -13,6 +13,24 @@ public readonly record struct TextEdit(string Text, int Caret);
 /// </summary>
 public static partial class SqlText
 {
+    // Break only top-level clauses. Leave comments, literals and nested expressions intact.
+    public static string FormatClauses(string sql)
+    {
+        int depth = 0;
+        var newline = sql.Contains("\r\n") ? "\r\n" : "\n";
+        return FormatTokens().Replace(sql, match =>
+        {
+            if (match.Groups["gap"].Success && depth == 0) return newline;
+            if (match.Value[0] is '(' or '[' or '{') depth++;
+            if (match.Value[0] is ')' or ']' or '}') depth = Math.Max(0, depth - 1);
+            return match.Value;
+        });
+    }
+
+    [GeneratedRegex("""--[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)|'(?:\\[\s\S]|''|[^'\\])*(?:'|\z)|"(?:\\[\s\S]|""|[^"\\])*(?:"|\z)|\x60(?:\x60\x60|[^\x60])*(?:\x60|\z)|[()\[\]{}]|(?<=\S)(?<gap>[ \t]+)(?=(?:FROM|WHERE|GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|OFFSET|RETURNING|UNION|LET)\b)""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FormatTokens();
+
     /// <summary>A backticked identifier, with backticks inside it doubled.</summary>
     public static string Identifier(string name) => $"`{name.Replace("`", "``")}`";
 

@@ -64,6 +64,7 @@ public partial class MainViewModel : ObservableObject
         if (SavedConnections.Count > 0)
             SelectedConnection = SavedConnections[0];
         RestorePages();
+        InitTabs();
     }
 
     // ---- Saved connections ----
@@ -93,7 +94,7 @@ public partial class MainViewModel : ObservableObject
     /// first thing to do, and folds away on a successful connect, because after that it is a form
     /// holding a screenful of space for details nobody is going to read again this session.
     /// </summary>
-    [ObservableProperty] private bool _isConnectionPanelOpen = true;
+    [ObservableProperty] private bool _isConnectionPanelOpen;
 
     /// <summary>The one-line "who am I talking to" for the title bar: host, plus how many more
     /// seeds were in the string, plus the bucket count once they are known.</summary>

@@ -9,15 +9,18 @@ internal sealed record PageBookmark(Guid? Id, int Caret);
 internal sealed class WorkspaceLayout
 {
     public List<PageBookmark> Pages { get; set; } = [];
+    public bool Docked { get; set; }
+    public int[]? Tools { get; set; }
+    public double ExplorerShare { get; set; } = .56;
     public int Page { get; set; }
     public int Section { get; set; }
     public int Detail { get; set; }
     public bool Builder { get; set; }
-    public bool Details { get; set; } = true;
-    public bool Inspector { get; set; }
+    public bool Details { get; set; }
+    public bool Inspector { get; set; } = true;
     public bool Navigation { get; set; } = true;
     public double Saved { get; set; } = 280;
-    public double Classes { get; set; } = 380;
+    public double Classes { get; set; } = 235;
     public double Collections { get; set; } = 280;
     public double Keys { get; set; } = 205;
     public double Editor { get; set; } = .5;

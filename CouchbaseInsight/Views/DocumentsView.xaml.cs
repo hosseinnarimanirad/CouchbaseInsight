@@ -21,6 +21,24 @@ public partial class DocumentsView : UserControl
             window.ShowPathMenu(item, new ViewModels.CatalogResult("Live", c.Bucket, c.Scope, c.Name) { Live = true }, e);
     }
 
+    internal double BrowserWidth { get; set; } = 230;
+
+    internal void SetBrowser(bool visible)
+    {
+        if (!visible && CollectionWidth.Width.Value > 0) BrowserWidth = CollectionWidth.Width.Value;
+        CollectionPanel.Visibility = CollectionSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        CollectionWidth.MinWidth = visible ? 180 : 0;
+        CollectionWidth.Width = new GridLength(visible ? Math.Clamp(BrowserWidth, 180, 320) : 0);
+    }
+
+    private void ToggleCollections(object sender, RoutedEventArgs e)
+    {
+        var open = CollectionPanel.Visibility != Visibility.Visible;
+        if (open && ActualWidth < 850 && DataContext is ViewModels.MainViewModel vm)
+            vm.ExplorerVisible = false;
+        SetBrowser(open);
+    }
+
     public DocumentsView() => InitializeComponent();
 
     public IReadOnlyList<string>? Fields

@@ -28,7 +28,7 @@ public partial class MainViewModel
         var roots = new List<CatalogResult>();
         if (IsConnected)
         {
-            var name = $"Live · {ConnectionSummary}";
+            var name = ConnectionSummary;
             var buckets = DocumentCollections.GroupBy(c => c.Bucket).Select(bucket =>
                 new CatalogResult(name, bucket.Key)
                 {
@@ -51,7 +51,6 @@ public partial class MainViewModel
     public async Task NavigateAsync(CatalogResult node, ExplorerDestination destination)
     {
         if (IsBusy || !CanChangePage) return;
-        ExplorerVisible = false;
         if (!node.Live)
         {
             var profile = SavedConnections.FirstOrDefault(c => c.Name == node.Connection);

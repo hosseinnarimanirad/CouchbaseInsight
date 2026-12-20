@@ -16,12 +16,12 @@ suitable index. Key lookup uses the data service directly. **Table** shows the f
 page, and **JSON** shows the selected document. Turn on **Allow writes** to create a document, duplicate
 the selected body under a new key, or delete the selected document after confirming its key and location.
 
-**Projects.** Select **New project…** in the title bar, enter a name, and choose **Create**.
+**Projects.** Select **Project → New project…** in the title bar, enter a name, and choose **Create**.
 Use the project picker to switch between local workspaces. Each workspace has its own saved
 connections, saved queries and Deep load checkpoints. Switching asks about unsaved query edits
 and disconnects the active cluster. The app reopens the last selected project on startup.
 Existing profiles and queries are available under **Default**. To rename the current project,
-select the pencil button beside **New project…**. Renaming keeps the project open with its existing data.
+choose **Project → Rename project…**. Renaming keeps the project open with its existing data.
 
 **Find by ID.** Enter an exact document key and press Enter or **Search all collections**.
 The app uses **Project catalog** paths and checks the key live through the data service on every
@@ -43,15 +43,15 @@ fields as a tree. Offline search expands matching paths so their parent nodes st
 a result and choose **Open in Schema explorer** or press Enter to connect automatically and navigate
 to its bucket, scope, or collection. Check **Catalog issues** for sources that could not be refreshed.
 
-**Transfer projects.** Choose **Transfer… → Export projects…**, check the projects to include,
+**Transfer projects.** Choose **Project → Export projects…**, check the projects to include,
 then choose **Next…** and set a password for the single `.cbiproject` file. The current project
 starts checked. The archive includes each selected project's saved connections and passwords,
-queries and local JSON exports, including Deep load checkpoints. For **Transfer… → Import projects…**,
+queries and local JSON exports, including Deep load checkpoints. For **Project → Import projects…**,
 enter the password, click **Next…**, and choose which projects to restore. All start checked.
 Click **Import** to restore each selected project separately with a numeric suffix for names already in use.
 Earlier single-project archives also work.
 
-**Delete a project.** Select the project and choose **Transfer… → Delete current project…**.
+**Delete a project.** Select the project and choose **Project → Delete current project…**.
 Confirm to permanently remove its local folder and saved credentials and return to the built-in
 default workspace. The default workspace is protected even after renaming. Server data stays intact.
 
@@ -136,14 +136,26 @@ case or was seen as more than one type. The headline numbers — fields, require
 read — are pills in the pane header. Clicking a field lists its most frequent values with counts.
 
 
-## Workspace shortcuts
+## Workspace
+
+Use the left rail to open Query, Schema, Documents, Project catalog or Find by ID.
+Each tool has a reusable tab. Closing a tool hides its view until you reopen it.
+The dock keeps Explorer above Saved queries or History. Drag the divider to resize them.
+Select a collection for Query, Docs and Schema actions. In Documents, **Collections**
+toggles the local browser. **Connection** opens the connection form over your workspace.
+
+In Query, **Details** shows name, folder and tags. **Builder** shows query construction tools.
+**Format** breaks top-level SQL++ clauses onto separate lines and supports Undo.
+Open a result row, a document or a schema report in its own read-only JSON tab to keep
+a snapshot while you navigate. Snapshots stay in memory and close on project switch or exit.
 
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+Shift+P | Search commands and open tabs. Use the arrow keys, Enter and Escape. |
 | Ctrl+Shift+E | Toggle the database explorer from any section. |
-| Ctrl+B | Collapse or reopen the Query, Schema and Documents navigators together. In Project catalog and Find by ID this toggles Explorer. |
-| Ctrl+T / Ctrl+W | Create a query tab / close the active query tab. |
+| Ctrl+B | Collapse or reopen the Explorer and library dock. |
+| Ctrl+T / Ctrl+W | Create a query tab / close the active tab. |
+| Ctrl+Tab | Switch to the next open tab. |
 | Ctrl+H | Open this project's session history. |
 | Ctrl+S | Save the current query. |
 | F5 / Ctrl+Enter | Run the current statement. |
@@ -166,7 +178,7 @@ in their original tabs. Run again uses the existing write checks. After reconnec
 the statement for review and requires a separate Run.
 
 **Restoring the workspace.** On normal close or project switch, workspace.json in the project
-directory records saved query IDs, active section and tab, caret offsets, pane sizes and view
+directory records open tools, saved query IDs, active section and tab, caret offsets, pane sizes and view
 preferences. Unsaved changes prompt for a decision. Discarded drafts reopen as blank tabs.
 Results, history, credentials and write permissions are excluded. Startup does not reconnect.
 

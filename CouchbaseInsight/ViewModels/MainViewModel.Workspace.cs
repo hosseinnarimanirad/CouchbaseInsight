@@ -8,7 +8,7 @@ using CouchbaseInsight.Services;
 
 namespace CouchbaseInsight.ViewModels;
 
-public sealed partial class QueryPage(QueryEditorViewModel editor, int number) : ObservableObject
+public sealed partial class QueryPage(QueryEditorViewModel editor, int number) : WorkspaceTab(0, $"Untitled {number}", "\uE943")
 {
     internal string Placeholder { get; } = $"Untitled {number}";
     internal QueryEditorViewModel Editor { get; } = editor;
@@ -18,8 +18,6 @@ public sealed partial class QueryPage(QueryEditorViewModel editor, int number) :
     internal bool Dirty;
     internal QueryOutput Output = new();
     internal int Row = -1;
-    [ObservableProperty] private bool _running;
-    [ObservableProperty] private string _title = $"Untitled {number}";
 }
 
 internal sealed record QueryOutput(string Json = "", IReadOnlyList<JsonElement>? Rows = null,
@@ -41,9 +39,10 @@ public partial class MainViewModel
     private void RestorePages()
     {
         Layout = WorkspaceLayout.Load(_projectDirectory);
-        DetailsVisible = Layout.Details;
+        ExplorerVisible = !Layout.Docked || Layout.Navigation;
+        DetailsVisible = Layout.Docked && Layout.Details;
         BuilderVisible = Layout.Builder;
-        InspectorVisible = Layout.Inspector;
+        InspectorVisible = !Layout.Docked || Layout.Inspector;
         DetailTabIndex = Math.Clamp(Layout.Detail, 0, 1);
         SelectedTabIndex = Math.Clamp(Layout.Section, 0, 4);
         if (Layout.Pages.Count == 0) return;
@@ -76,7 +75,9 @@ public partial class MainViewModel
         Layout.Page = Pages.IndexOf(_page);
         Layout.Pages = Pages.Select(p => new PageBookmark((p == _page ? _openQuery : p.Saved)?.Id,
             p.Editor.CaretOffset)).ToList();
-        Layout.Section = SelectedTabIndex;
+        Layout.Section = SelectedTabIndex == SnapshotTab ? QueryTab : SelectedTabIndex;
+        Layout.Tools = Tabs.Where(t => t.Section is >= 1 and <= 4).Select(t => t.Section).ToArray();
+        Layout.Docked = true;
         Layout.Detail = DetailTabIndex;
         Layout.Details = DetailsVisible;
         Layout.Builder = BuilderVisible;
@@ -171,6 +172,7 @@ public partial class MainViewModel
             QueryTags = page.Tags;
             OnPropertyChanged(nameof(QueryEditor));
             OnPropertyChanged(nameof(ActivePage));
+            if (Tabs.Count > 0 && SelectedTabIndex == QueryTab) RevealTab();
             ApplyOutput(page.Output, page.Row);
             page.Output = new(); // the active page's output now lives in the bound properties
             SelectSavedQuerySilently(SavedQueries.FirstOrDefault(q => q.Id == _openQuery?.Id));
@@ -184,6 +186,7 @@ public partial class MainViewModel
     {
         var page = new QueryPage(new QueryEditorViewModel(_couchbase, Buckets, Report), ++_nextPage);
         Pages.Add(page);
+        Tabs.Add(page);
         ActivatePage(page);
     }
 
@@ -200,6 +203,7 @@ public partial class MainViewModel
         if (Pages.Count == 1) AddPage();
         else ActivatePage(Pages[old == Pages[0] ? 1 : Pages.IndexOf(old) - 1]);
         Pages.Remove(old);
+        Tabs.Remove(old);
         old.Editor.Picker.Reset();
     }
 

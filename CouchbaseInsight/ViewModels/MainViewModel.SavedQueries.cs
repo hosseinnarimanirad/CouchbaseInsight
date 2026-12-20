@@ -170,6 +170,7 @@ public partial class MainViewModel
             Application.Current.Dispatcher.BeginInvoke(() => SelectSavedQuerySilently(oldValue));
             return;
         }
+        SelectedTabIndex = QueryTab;
         if (Pages.FirstOrDefault(p => p != _page && p.Saved?.Id == newValue.Id) is { } existing)
         {
             ActivatePage(existing);
@@ -215,7 +216,6 @@ public partial class MainViewModel
     private void NewQuery()
     {
         if (!CanChangePage) return;
-        ExplorerVisible = false;
         var folder = QueryFolder;
         var picker = QueryEditor.Picker;
         AddPage();
@@ -248,6 +248,7 @@ public partial class MainViewModel
         QueryName = _queryStore.UniqueName(owner, QueryFolder, name);
         SelectSavedQuerySilently(null);
         OnQueryEditStateChanged();
+        SelectedTabIndex = QueryTab;
         Report($"Duplicated as '{QueryName}' — not saved yet.", StatusKind.Idle);
     }
 
