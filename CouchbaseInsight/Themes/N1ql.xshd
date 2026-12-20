@@ -21,6 +21,7 @@
 
   <RuleSet ignoreCase="true">
 
+    <Rule color="Key">\$[a-z_][a-z_0-9]*</Rule>
     <Span color="Comment" begin="--" />
     <Span color="Comment" multiline="true" begin="/\*" end="\*/" />
 

@@ -96,6 +96,29 @@ public partial class MainWindow
         await vm.NavigateAsync(node, node.Collection == null ? ExplorerDestination.Schema : ExplorerDestination.Query);
     }
 
+    private void ExtractVariable_Click(object sender, RoutedEventArgs e)
+    {
+        if (StatementEditor.IsReadOnly || StatementEditor.DataContext is not QueryEditorViewModel editor ||
+            editor.Suggestion is not { } item || !editor.TryExtract(out var name, out var json)) return;
+        var document = StatementEditor.Document;
+        using (document.RunUpdate())
+        {
+            document.UndoStack.Push(new VariableEdit(editor, editor.Variables, json));
+            editor.Variables = json;
+            document.Replace(item.Offset, item.Literal.Length, "$" + name);
+        }
+        editor.VariablesVisible = true;
+        StatementEditor.Select(item.Offset, name.Length + 1);
+        StatementEditor.Focus();
+    }
+
+    private sealed class VariableEdit(QueryEditorViewModel editor, string before, string after)
+        : ICSharpCode.AvalonEdit.Document.IUndoableOperation
+    {
+        public void Undo() { if (editor.Variables == after) editor.LoadVariables(before); }
+        public void Redo() { if (editor.Variables == before) editor.LoadVariables(after); }
+    }
+
     private void Format_Click(object sender, RoutedEventArgs e) => FormatStatement();
 
     private void FormatStatement()

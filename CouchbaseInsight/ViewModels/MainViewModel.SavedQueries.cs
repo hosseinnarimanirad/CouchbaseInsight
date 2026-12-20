@@ -64,9 +64,10 @@ public partial class MainViewModel
         get
         {
             if (_openQuery is null)
-                return !string.IsNullOrWhiteSpace(QueryName) || QueryEditor.HasOwnText;
+                return !string.IsNullOrWhiteSpace(QueryName) || QueryEditor.HasOwnText || !string.IsNullOrWhiteSpace(QueryEditor.Variables);
 
-            return !string.Equals(CurrentStatement, _openQuery.Statement, StringComparison.Ordinal) ||
+            return QueryEditor.Variables != _openQuery.Variables ||
+                   !string.Equals(CurrentStatement, _openQuery.Statement, StringComparison.Ordinal) ||
                    !string.Equals(QueryName.Trim(), _openQuery.Name, StringComparison.Ordinal) ||
                    !string.Equals(SavedQueryStore.NormalizeFolder(QueryFolder), _openQuery.Folder, StringComparison.Ordinal) ||
                    !SplitTags(QueryTags).SequenceEqual(_openQuery.Tags, StringComparer.Ordinal);
@@ -185,6 +186,7 @@ public partial class MainViewModel
     {
         _openQuery = query.Clone();
         QueryEditor.Load(query.Statement);
+        QueryEditor.LoadVariables(query.Variables);
         QueryName = query.Name;
         QueryFolder = query.Folder;
         QueryTags = string.Join(", ", query.Tags);
@@ -240,9 +242,11 @@ public partial class MainViewModel
 
         var name = string.IsNullOrWhiteSpace(QueryName) ? _openQuery.Name : QueryName;
         if (!CanChangePage) return;
+        var variables = QueryEditor.Variables;
         var (text, folder, tags) = (CurrentStatement, QueryFolder, QueryTags);
         AddPage();
         QueryEditor.Load(text);
+        QueryEditor.LoadVariables(variables);
         QueryFolder = folder;
         QueryTags = tags;
         QueryName = _queryStore.UniqueName(owner, QueryFolder, name);
@@ -287,6 +291,7 @@ public partial class MainViewModel
         query.Name = isNew && asNew ? _queryStore.UniqueName(owner, QueryFolder, name) : name;
         query.Tags = SplitTags(QueryTags);
         query.Statement = CurrentStatement;
+        query.Variables = QueryEditor.Variables;
 
         SavedQuery stored;
         try

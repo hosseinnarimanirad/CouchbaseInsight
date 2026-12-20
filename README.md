@@ -199,6 +199,20 @@ Results, history, credentials and write permissions are excluded. Startup does n
 
 ## Query editor
 
+**Variables.** Use named SQL++ parameters such as $phones in the statement. Open
+**Variables** below the editor and enter a JSON object such as
+{ "phones": ["09000000001", "09000000002"] }. Keep phone numbers quoted to preserve
+leading zeros. A query like SELECT RAW phone FROM $phones AS phone reads this array
+without requiring a collection. Only referenced parameters are sent to the SDK.
+
+**Extract** replaces the selected suggestion with a named parameter and adds its value
+to the current tab. The suggestion list prioritizes literal arrays. Computed lists such
+as [p.id, p.code] stay in the query. Edit the proposed name before extracting.
+Undo reverses the extraction. Missing variables and invalid JSON stop execution.
+
+Variable values travel with saved queries, exports, duplicates and in-memory history.
+Review them before sharing a query. Avoid storing secrets in variables.
+
 Run and Save use the entire SQL++ statement in the active tab. **Builder** reveals two rows
 that insert text at the caret.
 

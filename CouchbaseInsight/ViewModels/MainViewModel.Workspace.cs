@@ -22,10 +22,11 @@ public sealed partial class QueryPage(QueryEditorViewModel editor, int number) :
 
 internal sealed record QueryOutput(string Json = "", IReadOnlyList<JsonElement>? Rows = null,
     int Count = -1, string Summary = "", string? Statement = null, bool Table = false,
-    string Hint = "Run a query to see its rows here. Ctrl+F searches JSON.", string Target = "", int Session = 0);
+    string Hint = "Run a query to see its rows here. Ctrl+F searches JSON.", string Target = "", int Session = 0, string Variables = "");
 
 public sealed record HistoryEntry(DateTime Started, string Target, string Statement, string Outcome, long Milliseconds)
 {
+    internal string Variables { get; init; } = "";
     internal QueryOutput? Output { get; init; }
     internal int Session { get; init; }
     public string Caption => $"{Started:HH:mm:ss}  ·  {Target}  ·  {Milliseconds:N0} ms";
@@ -59,6 +60,7 @@ public partial class MainViewModel
                 page.Folder = query.Folder;
                 page.Tags = string.Join(", ", query.Tags);
                 page.Editor.Load(query.Statement);
+                page.Editor.LoadVariables(query.Variables);
                 page.Editor.CaretOffset = Math.Clamp(bookmark.Caret, 0, query.Statement.Length);
             }
             Pages.Add(page);
@@ -115,7 +117,7 @@ public partial class MainViewModel
     partial void OnInspectedIndexChanged(int value) => OnPropertyChanged(nameof(InspectedJson));
 
     private QueryOutput CaptureOutput() => new(QueryResult, QueryRows, QueryRowCount,
-        QueryResultSummary, _executedStatement, ShowQueryTable, ResultHint, ResultTarget, _resultSession);
+        QueryResultSummary, _executedStatement, ShowQueryTable, ResultHint, ResultTarget, _resultSession, _executedVariables);
 
     private void ApplyOutput(QueryOutput output, int row = -1)
     {
@@ -129,6 +131,7 @@ public partial class MainViewModel
         ResultHint = output.Hint;
         ShowQueryTable = output.Table;
         InspectedIndex = QueryRows.Count == 0 ? -1 : Math.Clamp(row, 0, QueryRows.Count - 1);
+        _executedVariables = output.Variables;
         _executedStatement = output.Statement;
         OnPropertyChanged(nameof(IsPreviousResult));
         OnPropertyChanged(nameof(InspectedJson));
@@ -233,6 +236,7 @@ public partial class MainViewModel
         {
             // Keep a bounded set of full snapshots. Large results stay in their original tab.
             Session = output.Session,
+            Variables = output.Variables,
             Output = output.Json.Length <= 250_000 && (output.Rows?.Count ?? 0) <= 2000 ? output : null
         };
         History.Insert(0, entry);
@@ -248,6 +252,7 @@ public partial class MainViewModel
         if (item is null || !CanChangePage) return;
         AddPage();
         QueryEditor.Load(item.Statement);
+        QueryEditor.LoadVariables(item.Variables);
         ApplyOutput(item.Output ?? new(Hint: "Large result not retained. Run again to inspect the rows."));
         SelectedTabIndex = QueryTab;
     }

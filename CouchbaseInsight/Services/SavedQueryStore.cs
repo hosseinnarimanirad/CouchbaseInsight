@@ -80,6 +80,7 @@ public sealed class SavedQueryStore : ISavedQueryStore
         public string Name { get; set; } = string.Empty;
         public List<string>? Tags { get; set; }
         public string Statement { get; set; } = string.Empty;
+        public string? Variables { get; set; }
         public QueryKind Kind { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset UpdatedAt { get; set; }
@@ -92,6 +93,7 @@ public sealed class SavedQueryStore : ISavedQueryStore
             Name = q.Name,
             Tags = q.Tags.Count == 0 ? null : [.. q.Tags],
             Statement = q.Statement,
+            Variables = string.IsNullOrWhiteSpace(q.Variables) ? null : q.Variables,
             Kind = q.Kind,
             CreatedAt = q.CreatedAt,
             UpdatedAt = q.UpdatedAt
@@ -105,6 +107,7 @@ public sealed class SavedQueryStore : ISavedQueryStore
             Name = Name.Trim(),
             Tags = NormalizeTags(Tags),
             Statement = Statement,
+            Variables = Variables ?? "",
             // Worked out again on every load, so a file edited by hand or written before the
             // classifier existed still marks its writes.
             Kind = StatementClassifier.Classify(Statement),

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CouchbaseInsight.Models;
@@ -24,7 +25,7 @@ public partial class MainViewModel
     [NotifyPropertyChangedFor(nameof(CanChangePage))]
     private bool _isWriteConfirmVisible;
 
-    /// <summary>The statement the confirm card is asking about, exactly as it will be sent.</summary>
+    /// <summary>The SQL++ text and the variables shown for review before a write.</summary>
     [ObservableProperty] private string _pendingWriteStatement = "";
 
     /// <summary>The confirm card's "this goes to …" line.</summary>
@@ -49,7 +50,10 @@ public partial class MainViewModel
         UpdateDocumentCommands();
     }
 
-    private void RequestWrite(string statement)
+    private string _pendingSql = "", _pendingVariables = "";
+    private IReadOnlyDictionary<string, JsonElement>? _pendingParameters;
+
+    private void RequestWrite(string statement, IReadOnlyDictionary<string, JsonElement> parameters)
     {
         if (!AllowWrites)
         {
@@ -58,7 +62,11 @@ public partial class MainViewModel
             return;
         }
 
-        PendingWriteStatement = statement;
+        _pendingParameters = parameters;
+        _pendingSql = statement;
+        _pendingVariables = QueryEditor.Variables;
+        PendingWriteStatement = string.IsNullOrWhiteSpace(_pendingVariables)
+            ? statement : statement + "\n\n-- Variables\n" + _pendingVariables;
         PendingWriteTarget = string.IsNullOrWhiteSpace(ConnectionSummary)
             ? "the connected cluster"
             : ConnectionSummary;
@@ -69,18 +77,20 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(IsWriteConfirmVisible), AllowConcurrentExecutions = true)]
     private async Task ConfirmWriteAsync()
     {
-        if (!IsWriteConfirmVisible) return;
-        var statement = PendingWriteStatement;
+        if (!IsWriteConfirmVisible || _pendingParameters is not { } parameters) return;
+        var statement = _pendingSql;
+        bool edited = statement != CurrentStatement || _pendingVariables != QueryEditor.Variables;
         CloseWriteConfirm();
 
         // Things can change while the card is open (a disconnect, the switch turned off).
+        if (edited) { Report("Statement or variables changed. Review and run again.", StatusKind.Error); return; }
         if (!IsConnected || !AllowWrites)
         {
             Report("The write was not run: the connection or the 'Allow writes' switch changed.", StatusKind.Error);
             return;
         }
 
-        await ExecuteQueryAsync(statement, readOnly: false);
+        await ExecuteQueryAsync(statement, readOnly: false, parameters);
     }
 
     [RelayCommand(CanExecute = nameof(IsWriteConfirmVisible))]
@@ -94,6 +104,8 @@ public partial class MainViewModel
     private void CloseWriteConfirm()
     {
         IsWriteConfirmVisible = false;
+        _pendingParameters = null;
+        _pendingSql = _pendingVariables = "";
         PendingWriteStatement = "";
         PendingWriteTarget = "";
     }

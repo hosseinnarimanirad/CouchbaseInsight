@@ -546,14 +546,37 @@ public class CouchbaseService : ICouchbaseService
         return analyzer.Build(collection.Name).Fields;
     }
 
+    // The SDK's query request writer can serialize JsonElement as { valueKind: ... }.
+    // Send ordinary CLR values so the wire format stays the same with either serializer.
+    internal static void AddParameters(QueryOptions options, IReadOnlyDictionary<string, JsonElement> parameters)
+    {
+        static object? ConvertValue(JsonElement value) => value.ValueKind switch
+        {
+            JsonValueKind.Null => null,
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
+            JsonValueKind.Number when value.TryGetInt64(out var n) => n,
+            JsonValueKind.Number when value.TryGetDecimal(out var d) => d,
+            JsonValueKind.Number when double.IsFinite(value.GetDouble()) => value.GetDouble(),
+            JsonValueKind.Array => value.EnumerateArray().Select(ConvertValue).ToArray(),
+            JsonValueKind.Object => value.EnumerateObject().ToDictionary(p => p.Name, p => ConvertValue(p.Value)),
+            _ => throw new FormatException("Unsupported or out-of-range parameter value.")
+        };
+
+        foreach (var (name, value) in parameters)
+            options.Parameter(name, ConvertValue(value)!);
+    }
+
     public async Task<QueryOutcome> RunQueryAsync(
-        string statement, bool readOnly, CancellationToken cancellationToken = default)
+        string statement, bool readOnly, CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<string, JsonElement>? parameters = null)
     {
         var cluster = EnsureConnected();
         var options = new QueryOptions()
             .Readonly(readOnly)
             .Metrics(true)
             .CancellationToken(cancellationToken);
+        if (parameters != null) AddParameters(options, parameters);
         var result = await cluster.QueryAsync<JsonElement>(statement, options);
 
         var rows = new List<JsonElement>();

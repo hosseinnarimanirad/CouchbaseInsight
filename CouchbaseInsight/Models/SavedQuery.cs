@@ -36,6 +36,8 @@ public sealed class SavedQuery
 
     public string Statement { get; set; } = string.Empty;
 
+    public string Variables { get; set; } = "";
+
     public QueryKind Kind { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -56,6 +58,7 @@ public sealed class SavedQuery
         Name = Name,
         Tags = [.. Tags],
         Statement = Statement,
+        Variables = Variables,
         Kind = Kind,
         CreatedAt = CreatedAt,
         UpdatedAt = UpdatedAt

@@ -100,7 +100,8 @@ public interface ICouchbaseService : IAsyncDisposable
     /// with the server's mutation count and elapsed time. With <paramref name="readOnly"/> the
     /// server itself refuses any statement that would change data.
     /// </summary>
-    Task<QueryOutcome> RunQueryAsync(string statement, bool readOnly, CancellationToken cancellationToken = default);
+    Task<QueryOutcome> RunQueryAsync(string statement, bool readOnly, CancellationToken cancellationToken = default,
+        IReadOnlyDictionary<string, JsonElement>? parameters = null);
 }
 
 /// <summary>What one statement returned: its rows, and for a write how many documents it changed.</summary>

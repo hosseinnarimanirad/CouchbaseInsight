@@ -746,6 +746,43 @@
                                         </Grid>
 
                                         </StackPanel>
+                                        <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                            <CheckBox Content="Variables" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                      IsChecked="{Binding VariablesVisible}" ToolTip="Edit named SQL++ parameters as JSON" />
+                                            <DockPanel>
+                                                <DockPanel.Style>
+                                                    <Style TargetType="DockPanel">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Suggestions.Count}" Value="0">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </DockPanel.Style>
+                                                <Button Content="Extract" DockPanel.Dock="Right" Style="{StaticResource Button.Small}"
+                                                        Click="ExtractVariable_Click" ToolTip="Replace the suggested literal with a named parameter" />
+                                                <TextBox DockPanel.Dock="Right" Width="106" Margin="0,0,6,0" AutomationProperties.Name="Variable name"
+                                                         Text="{Binding VariableName, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBlock DockPanel.Dock="Right" Text=" →  $" VerticalAlignment="Center" Margin="3,0" />
+                                                <TextBlock Text="Suggest" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <ComboBox ItemsSource="{Binding Suggestions}" DisplayMemberPath="Label"
+                                                          SelectedItem="{Binding Suggestion}" AutomationProperties.Name="Suggested literal" />
+                                            </DockPanel>
+                                        </DockPanel>
+                                        <Border DockPanel.Dock="Right" Width="264" Style="{StaticResource Card.Flush}" Margin="6,0,0,0" Padding="8"
+                                                Visibility="{Binding VariablesVisible, Converter={StaticResource BoolVis}}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Top" Text="VARIABLES   ·   JSON" Style="{StaticResource Text.Label}" />
+                                                <TextBlock DockPanel.Dock="Bottom" Text="Included in saved queries and exports." Margin="0,4,0,0"
+                                                           Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                                                <TextBlock DockPanel.Dock="Bottom" Text="{Binding VariableError}" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource Brush.Danger}" />
+                                                <TextBox AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                                         VerticalScrollBarVisibility="Auto" Style="{StaticResource TextBox.Mono}" Margin="0,5,0,0"
+                                                         AutomationProperties.Name="Variables JSON" Tag="{}{ &quot;phones&quot;: [] }"
+                                                         Text="{Binding Variables, UpdateSourceTrigger=PropertyChanged}" />
+                                            </DockPanel>
+                                        </Border>
                                         <Border Style="{StaticResource Card.Flush}" Background="{DynamicResource Brush.Window}">
                                             <v:QueryTextEditor x:Name="StatementEditor" Style="{StaticResource Editor}"
                                                        Background="{DynamicResource Brush.Window}" AutomationProperties.Name="Query" FontSize="15" Padding="12,10"

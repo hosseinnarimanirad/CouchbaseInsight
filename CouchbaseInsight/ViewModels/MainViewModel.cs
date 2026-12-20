@@ -1592,13 +1592,14 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private string _resultHint = "Run a query to see its rows here. Ctrl+F searches JSON.";
     private string? _executedStatement;
+    private string _executedVariables = "";
 
     public bool IsPreviousResult => _executedStatement != null &&
-        (_executedStatement != CurrentStatement || ResultTarget != ConnectionSummary || _resultSession != _session);
+        (_executedStatement != CurrentStatement || _executedVariables != QueryEditor.Variables || ResultTarget != ConnectionSummary || _resultSession != _session);
 
     public string PreviousResultMessage => ResultTarget != ConnectionSummary || _resultSession != _session
         ? $"Previous result from {ResultTarget} · The connection has changed."
-        : "Previous result · The statement has changed.";
+        : "Previous result · The statement or variables have changed.";
 
     [ObservableProperty] private int _queryRowCount = -1;
 
@@ -1611,7 +1612,7 @@ public partial class MainViewModel : ObservableObject
 
     private void OnQueryEditorChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(QueryEditorViewModel.Statement)) return;
+        if (e.PropertyName is not (nameof(QueryEditorViewModel.Statement) or nameof(QueryEditorViewModel.Variables))) return;
         RunQueryCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsPreviousResult));
         OnQueryEditStateChanged();
@@ -1779,19 +1780,25 @@ public partial class MainViewModel : ObservableObject
     {
         if (!CanRunQuery()) return;
         var statement = CurrentStatement;
+        if (!QueryEditor.TryBindVariables(out var parameters))
+        {
+            Report(QueryEditor.VariableError, StatusKind.Error);
+            return;
+        }
         if (StatementClassifier.Classify(statement) == QueryKind.Read)
         {
-            await ExecuteQueryAsync(statement, readOnly: true);
+            await ExecuteQueryAsync(statement, readOnly: true, parameters);
             return;
         }
 
-        RequestWrite(statement);
+        RequestWrite(statement, parameters);
     }
 
-    private async Task ExecuteQueryAsync(string statement, bool readOnly)
+    private async Task ExecuteQueryAsync(string statement, bool readOnly, IReadOnlyDictionary<string, JsonElement> parameters)
     {
         var page = _page;
         if (page.Running || IsProjectBusy || !IsConnected) return;
+        var variables = QueryEditor.Variables;
         using var cancellation = new CancellationTokenSource();
         var ct = cancellation.Token;
         page.Cancellation = cancellation;
@@ -1808,11 +1815,11 @@ public partial class MainViewModel : ObservableObject
         var watch = Stopwatch.StartNew();
         var runStatus = "Failed";
         var preferTable = QueryRows.Count == 0 || ShowQueryTable;
-        var output = new QueryOutput(Hint: "Running…", Target: ConnectionSummary, Session: _session);
+        var output = new QueryOutput(Hint: "Running…", Target: ConnectionSummary, Session: _session, Variables: variables);
         ApplyOutput(output);
         try
         {
-            var outcome = await _couchbase.RunQueryAsync(statement, readOnly, ct);
+            var outcome = await _couchbase.RunQueryAsync(statement, readOnly, ct, parameters);
             ct.ThrowIfCancellationRequested();
             runStatus = DescribeOutcome(outcome, readOnly);
             output = output with
