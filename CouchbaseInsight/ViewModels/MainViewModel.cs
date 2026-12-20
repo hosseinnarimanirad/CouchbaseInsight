@@ -1782,7 +1782,7 @@ public partial class MainViewModel : ObservableObject
         var statement = CurrentStatement;
         if (!QueryEditor.TryBindVariables(out var parameters))
         {
-            Report(QueryEditor.VariableError, StatusKind.Error);
+            Report(string.IsNullOrEmpty(QueryEditor.EntryError) ? QueryEditor.VariableError : QueryEditor.EntryError, StatusKind.Error);
             return;
         }
         if (StatementClassifier.Classify(statement) == QueryKind.Read)

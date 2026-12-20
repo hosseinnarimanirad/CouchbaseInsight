@@ -200,9 +200,10 @@ Results, history, credentials and write permissions are excluded. Startup does n
 ## Query editor
 
 **Variables.** Use named SQL++ parameters such as $phones in the statement. Open
-**Variables** below the editor and enter a JSON object such as
-{ "phones": ["09000000001", "09000000002"] }. Keep phone numbers quoted to preserve
-leading zeros. A query like SELECT RAW phone FROM $phones AS phone reads this array
+**Variables** below the editor and choose **+ Add**. Enter the name `phones` without
+the dollar sign and a single JSON value such as `["09000000001", "09000000002"]`.
+Keep phone numbers quoted to preserve leading zeros. Select a variable by name to
+edit its value independently. Use **JSON** to copy or edit the entire object. A query like SELECT RAW phone FROM $phones AS phone reads this array
 without requiring a collection. Only referenced parameters are sent to the SDK.
 
 Type `$` in the SQL++ editor to list variables from this tab. Continue typing to filter

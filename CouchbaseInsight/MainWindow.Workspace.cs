@@ -107,7 +107,7 @@ public partial class MainWindow
             editor.Variables = json;
             document.Replace(item.Offset, item.Literal.Length, "$" + name);
         }
-        editor.VariablesVisible = true;
+        editor.ShowVariable(name);
         StatementEditor.Select(item.Offset, name.Length + 1);
         StatementEditor.Focus();
     }

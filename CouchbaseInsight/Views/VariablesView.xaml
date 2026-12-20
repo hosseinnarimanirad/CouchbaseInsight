@@ -1,0 +1,77 @@
+<UserControl x:Class="CouchbaseInsight.Views.VariablesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource Card.Flush}" Padding="8,5">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Small}" Content="+ Add"
+                        Command="{Binding AddVariableCommand}" ToolTip="Add a variable to this tab"
+                        Visibility="{Binding RawVariables, Converter={StaticResource NotBoolVis}}" />
+                <CheckBox DockPanel.Dock="Right" Content="JSON" Margin="6,0,10,0" VerticalAlignment="Center"
+                          ToolTip="Edit or copy the complete JSON object" IsChecked="{Binding RawVariables}" />
+                <TextBlock Text="VARIABLES" Style="{StaticResource Text.Label}" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="Included in saved queries and exports." Margin="0,4,0,0"
+                       Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding VariableError}" TextWrapping="Wrap"
+                       Visibility="{Binding VariableError, Converter={StaticResource NotEmptyVis}}"
+                       Foreground="{DynamicResource Brush.Danger}" />
+            <Grid>
+                <TextBox AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                         VerticalScrollBarVisibility="Auto" Style="{StaticResource TextBox.Mono}" Margin="0,5,0,0"
+                         Visibility="{Binding RawVariables, Converter={StaticResource BoolVis}}"
+                         AutomationProperties.Name="Variables JSON" Tag="{}{ &quot;phones&quot;: [] }"
+                         Text="{Binding Variables, UpdateSourceTrigger=PropertyChanged}" />
+                <DockPanel Visibility="{Binding RawVariables, Converter={StaticResource NotBoolVis}}">
+                    <ListBox DockPanel.Dock="Top" Style="{StaticResource EntryList}" Padding="0" Margin="0,5,0,3"
+                             SelectedItem="{Binding SelectedVariable, Mode=TwoWay}" ItemsSource="{Binding VariableItems}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             SelectionChanged="SelectionChangedHandler" AutomationProperties.Name="Query variables">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Label}" ToolTip="{Binding Label}" MaxWidth="160"
+                                           TextTrimming="CharacterEllipsis" FontFamily="{StaticResource Font.Mono}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding EntryError}" TextWrapping="Wrap"
+                               Visibility="{Binding EntryError, Converter={StaticResource NotEmptyVis}}"
+                               Foreground="{DynamicResource Brush.Danger}" />
+                    <Grid>
+                        <TextBlock Text="Choose + Add to define a variable or extract a value from your query."
+                                   Style="{StaticResource Text.Placeholder}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   Visibility="{Binding VariableItems.Count, Converter={StaticResource ZeroVis}}" />
+                        <ItemsControl ItemsSource="{Binding VariableItems}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><Grid /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Visibility="{Binding Active, Converter={StaticResource BoolVis}}">
+                                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                            <Button DockPanel.Dock="Right" Content="&#xE74D;" ToolTip="Remove variable"
+                                                    AutomationProperties.Name="Remove variable" Style="{StaticResource Button.Small.Icon}"
+                                                    Command="{Binding DataContext.RemoveVariableCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Style="{StaticResource Text.Caption}"
+                                                       Margin="7,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="$" VerticalAlignment="Center" Margin="2,0,5,0" />
+                                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Parameter name"
+                                                     ToolTip="Variable name without $" Style="{StaticResource TextBox.Mono}" />
+                                        </DockPanel>
+                                        <TextBox Text="{Binding Json, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextBox.Mono}"
+                                                 VerticalContentAlignment="Top" AcceptsReturn="True" TextWrapping="Wrap"
+                                                 AutomationProperties.Name="{Binding Label}" VerticalScrollBarVisibility="Auto"
+                                                 ToolTip="Enter one JSON value. Use quotes for strings." />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </DockPanel>
+            </Grid>
+        </DockPanel>
+    </Border>
+</UserControl>

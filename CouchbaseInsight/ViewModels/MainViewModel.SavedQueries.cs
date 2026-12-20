@@ -274,7 +274,7 @@ public partial class MainViewModel
 
     private bool StoreQuery(bool asNew)
     {
-        if (_queryStore is null || QueryOwner is not { } owner) return false;
+        if (_queryStore is null || QueryOwner is not { } owner || !QueryEditor.CheckItems()) return false;
 
         var name = QueryName.Trim();
         if (name.Length == 0)
