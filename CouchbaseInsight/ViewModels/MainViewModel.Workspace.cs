@@ -320,9 +320,10 @@ public partial class MainViewModel
         HistoryFilter = "";
     }
 
-    internal void GoToHistory(HistoryEntry item)
+    [RelayCommand]
+    private void OpenHistory(HistoryEntry? item)
     {
-        if (!CanChangePage) return;
+        if (item is null || !CanChangePage) return;
         // A tab can have many runs. Restored tabs and older history files have no shared run ID.
         // Navigation must never replace a newer result, a running operation or a draft.
         bool MatchesQuery(QueryPage p) =>
@@ -334,13 +335,11 @@ public partial class MainViewModel
                 (p == _page ? _openQuery : p.Saved)?.Id == item.SavedQueryId))
             ?? Pages.FirstOrDefault(p => p.SnapshotQueryId == item.SavedQueryId && MatchesQuery(p));
         if (page != null) SelectTab(page);
-        else OpenHistory(item);
+        else OpenHistorySnapshot(item);
     }
 
-    [RelayCommand]
-    private void OpenHistory(HistoryEntry? item)
+    private void OpenHistorySnapshot(HistoryEntry item)
     {
-        if (item is null || !CanChangePage) return;
         AddPage();
         _page.HistoryRun = item.RunId;
         _page.SnapshotQueryId = item.SavedQueryId;
@@ -367,18 +366,18 @@ public partial class MainViewModel
                     "The statement and its original variables will be sent to the active connection.",
                     "Run on active", "Open only");
                 if (choice == PromptWindow.Choice.Cancel || !CanChangePage) return;
-                if (choice == PromptWindow.Choice.Alternative) { OpenHistory(item); return; }
+                if (choice == PromptWindow.Choice.Alternative) { OpenHistorySnapshot(item); return; }
             }
         }
         else if (item.Session != session || item.Target != ConnectionSummary)
         {
-            OpenHistory(item);
+            OpenHistorySnapshot(item);
             Report("The original connection could not be verified. Review the query before running it.", StatusKind.Idle);
             return;
         }
 
         if (session != _session || active != ActiveHistoryTarget || !CanRunHistory()) return;
-        OpenHistory(item);
+        OpenHistorySnapshot(item);
         if (RunQueryCommand.CanExecute(null)) await RunQueryCommand.ExecuteAsync(null);
     }
 }

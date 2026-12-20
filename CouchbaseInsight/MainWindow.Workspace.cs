@@ -178,7 +178,7 @@ public partial class MainWindow
             if (node is Button) return;
 
         e.Handled = true;
-        vm.GoToHistory(entry);
+        vm.OpenHistoryCommand.Execute(entry);
     }
 
     private void OpenSaved_Click(object sender, MouseButtonEventArgs e)
