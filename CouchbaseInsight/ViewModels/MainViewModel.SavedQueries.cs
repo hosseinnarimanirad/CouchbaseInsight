@@ -376,7 +376,9 @@ public partial class MainViewModel
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Report($"Export failed: {ex.Message}", StatusKind.Error);
+            return;
         }
+        PromptWindow.ExportCompleted(path);
     }
 
     [RelayCommand(CanExecute = nameof(HasQueryOwner))]
@@ -414,9 +416,9 @@ public partial class MainViewModel
     /// Yes exports (cancelling the file dialog cancels the delete), No deletes them unexported.
     /// Returns false when the delete should not go ahead.
     /// </summary>
-    private bool ConfirmDeletingConnectionQueries(string connection, out string note)
+    private bool ConfirmDeletingConnectionQueries(string connection, out string? exportPath)
     {
-        note = "";
+        exportPath = null;
         var queries = _queryStore?.ForConnection(connection) ?? [];
         if (queries.Count == 0) return true;
 
@@ -433,7 +435,7 @@ public partial class MainViewModel
         try
         {
             _queryStore!.Export(path, queries);
-            note = $" The queries were exported to {path}";
+            exportPath = path;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

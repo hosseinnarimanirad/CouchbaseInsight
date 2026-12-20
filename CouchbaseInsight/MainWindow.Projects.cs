@@ -114,7 +114,7 @@ public partial class MainWindow
         {
             new ProjectArchive(_projects, new WindowsCredentialStore()).Export(projects, path, password);
             return projects.Length == 1 ? $"Exported '{projects[0].Name}'." : $"Exported {projects.Length} projects.";
-        });
+        }, exportPath: path);
     }
 
     private async void ImportProject_OnClick(object sender, RoutedEventArgs e)
@@ -155,7 +155,7 @@ public partial class MainWindow
         }
     }
 
-    private async Task TransferProjectAsync(Func<string?> transfer)
+    private async Task TransferProjectAsync(Func<string?> transfer, string? exportPath = null)
     {
         _changingProject = true;
         IsEnabled = false;
@@ -174,6 +174,7 @@ public partial class MainWindow
         }
 
         if (error is not null) ShowProjectError(error);
+        else if (exportPath != null) PromptWindow.ExportCompleted(exportPath, message);
         else if (message is not null)
             PromptWindow.Notify(this, "Projects", message);
     }

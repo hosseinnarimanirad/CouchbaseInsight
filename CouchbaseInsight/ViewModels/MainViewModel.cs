@@ -1159,7 +1159,9 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             Report($"Could not save: {ExceptionReport.Summarize(ex)}", StatusKind.Error);
+            return;
         }
+        PromptWindow.ExportCompleted(dialog.FileName);
     }
 
     private bool CanExport() => HasLoaded && !IsBusy;
@@ -1633,7 +1635,9 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             Report($"Could not export query results. {ex.Message}", StatusKind.Error);
+            return;
         }
+        PromptWindow.ExportCompleted(path, $"Exported {rows.Count:N0} rows.");
     }
 
     [ObservableProperty]
@@ -1720,7 +1724,7 @@ public partial class MainViewModel : ObservableObject
         var profile = SelectedConnection!;
 
         // Its saved queries go with it; offer to export them first, so they can be imported later.
-        if (!ConfirmDeletingConnectionQueries(profile.Name, out var exportNote))
+        if (!ConfirmDeletingConnectionQueries(profile.Name, out var exportPath))
             return;
 
         SavedConnections.Remove(profile);
@@ -1732,7 +1736,8 @@ public partial class MainViewModel : ObservableObject
         SelectedConnection = SavedConnections.FirstOrDefault();
         Report($"Deleted connection '{profile.Name}'" +
                (removed > 0 ? $" and its {removed} saved quer{(removed == 1 ? "y" : "ies")}" : "") +
-               $".{exportNote}", StatusKind.Ok);
+               (exportPath == null ? "." : $". The queries were exported to {exportPath}"), StatusKind.Ok);
+        if (exportPath != null) PromptWindow.ExportCompleted(exportPath);
     }
 
     private bool CanDeleteConnection() => !IsBusy && SelectedConnection is not null;
