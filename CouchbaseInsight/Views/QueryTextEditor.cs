@@ -25,6 +25,11 @@ public sealed class QueryTextEditor : TextEditor
     public QueryTextEditor()
     {
         TextArea.TextEntered += OnTextEntered;
+        TextArea.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (e.ClickCount == 1 && Keyboard.Modifiers == ModifierKeys.None && SelectionLength == 0)
+                SelectVariableAt(e.GetPosition(TextArea.TextView));
+        };
         Unloaded += (_, _) => _completion?.Close();
         PreviewKeyDown += (_, e) =>
         {
@@ -44,6 +49,46 @@ public sealed class QueryTextEditor : TextEditor
         {
             if (!_syncing && _editor != null) _editor.CaretOffset = CaretOffset;
         };
+    }
+
+    internal void SelectVariableAt(Point point)
+    {
+        var view = TextArea.TextView;
+        if (_editor == null || !new Rect(view.RenderSize).Contains(point) ||
+            view.GetPositionFloor(point + view.ScrollOffset) is not { } position) return;
+        var offset = Document.GetOffset(position.Location);
+        foreach (var reference in QueryParameters.References(Document.Text))
+        {
+            if (reference.Offset > offset) return;
+            if (offset > reference.Offset + reference.Name.Length) continue;
+            _editor.ShowVariable(reference.Name);
+            return;
+        }
+    }
+
+    private void RenameReferences(QueryVariable item, string before, int[] offsets)
+    {
+        if (_editor == null) return;
+        var undo = Document.UndoStack;
+        if (undo.LastGroupDescriptor == item) undo.StartContinuedUndoGroup(item);
+        else undo.StartUndoGroup(item);
+        try
+        {
+            using (Document.RunUpdate())
+            {
+                undo.Push(new RenameEdit(_editor, item, before, item.Name));
+                foreach (var offset in offsets)
+                    Document.Replace(offset, before.Length, item.Name, OffsetChangeMappingType.CharacterReplace);
+            }
+        }
+        finally { undo.EndUndoGroup(); }
+    }
+
+    private sealed class RenameEdit(QueryEditorViewModel editor, QueryVariable item, string before, string after)
+        : IUndoableOperation
+    {
+        public void Undo() => editor.RestoreVariableName(item, after, before);
+        public void Redo() => editor.RestoreVariableName(item, before, after);
     }
 
     private void OnTextEntered(object sender, TextCompositionEventArgs e)
@@ -107,7 +152,11 @@ public sealed class QueryTextEditor : TextEditor
     private void Bind(QueryEditorViewModel? editor)
     {
         _completion?.Close();
-        if (_editor != null) _editor.PropertyChanged -= OnEditorChanged;
+        if (_editor != null)
+        {
+            _editor.PropertyChanged -= OnEditorChanged;
+            _editor.ReferencesRenamed -= RenameReferences;
+        }
         _editor = editor;
         if (editor == null) return;
         _syncing = true;
@@ -117,6 +166,7 @@ public sealed class QueryTextEditor : TextEditor
             if (Document.Text != editor.Statement) Document.Text = editor.Statement;
             CaretOffset = Math.Clamp(editor.CaretOffset, 0, Document.TextLength);
             editor.PropertyChanged += OnEditorChanged;
+            editor.ReferencesRenamed += RenameReferences;
             Dispatcher.InvokeAsync(ScrollToCaret);
         }
         finally { _syncing = false; }

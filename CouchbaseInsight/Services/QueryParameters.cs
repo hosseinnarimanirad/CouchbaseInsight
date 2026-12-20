@@ -53,15 +53,20 @@ public static partial class QueryParameters
         return false;
     }
 
+    public static IEnumerable<(int Offset, string Name)> References(string sql)
+    {
+        foreach (Match token in Tokens().Matches(sql))
+            if (token.Length > 1 && sql[token.Index] == '$')
+                yield return (token.Index, token.Value[1..]);
+    }
+
     public static Dictionary<string, JsonElement> Bind(string sql, string text)
     {
         var values = Parse(text);
         var used = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        foreach (Match token in Tokens().Matches(sql))
+        foreach (var (_, name) in References(sql))
         {
-            if (token.Length < 2 || token.Value[0] != '$') continue;
-            var name = token.Value[1..];
-            if (!values.TryGetValue(name, out var value)) throw new FormatException($"Enter a value for {token.Value}.");
+            if (!values.TryGetValue(name, out var value)) throw new FormatException($"Enter a value for ${name}.");
             used[name] = value;
         }
         return used;

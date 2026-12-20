@@ -206,6 +206,11 @@ Keep phone numbers quoted to preserve leading zeros. Select a variable by name t
 edit its value independently. Use **JSON** to copy or edit the entire object. A query like SELECT RAW phone FROM $phones AS phone reads this array
 without requiring a collection. Only referenced parameters are sent to the SDK.
 
+Click a variable in the query to open its individual editor. Changing its name updates
+all exact references in the active query, leaving strings, comments and quoted identifiers
+alone. In the full JSON editor, rename one key at a time without changing its value.
+Undo in the query editor reverts the rename and its references together.
+
 Type `$` in the SQL++ editor to list variables from this tab. Continue typing to filter
 the list. Choose a name with the arrow keys and press Enter or Tab, or click a name.
 Escape dismisses the list. Suggestions stay hidden in comments, quoted strings and
