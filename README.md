@@ -310,4 +310,4 @@ entry.
 dotnet build
 ```
 
-Requires the .NET 9 SDK on Windows (WPF).
+Requires the .NET 10 SDK on Windows (WPF).
