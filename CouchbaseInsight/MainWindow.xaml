@@ -784,7 +784,7 @@
                                                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"
                                                           AutomationProperties.Name="Resize variables" ToolTip="Drag to resize variables"
                                                           Visibility="{Binding VariablesVisible, Converter={StaticResource BoolVis}}" />
-                                            <v:VariablesView Grid.Column="2" Visibility="{Binding VariablesVisible, Converter={StaticResource BoolVis}}" />
+                                            <v:VariablesView Grid.Column="2" VariableChosen="VariableChosen" Visibility="{Binding VariablesVisible, Converter={StaticResource BoolVis}}" />
                                             <Border Background="{DynamicResource Brush.Window}">
                                                 <Border.Style>
                                                     <Style TargetType="Border" BasedOn="{StaticResource Card.Flush}">
@@ -1943,7 +1943,7 @@
                                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                                      ItemsSource="{Binding RunningTabs}">
                             <ContextMenu.ItemContainerStyle>
-                                <Style TargetType="MenuItem">
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                     <Setter Property="Header" Value="{Binding Title}" />
                                     <Setter Property="HeaderStringFormat" Value="Cancel {0}" />
                                     <Setter Property="ToolTip" Value="{Binding Description}" />

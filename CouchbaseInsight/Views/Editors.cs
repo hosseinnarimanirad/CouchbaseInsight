@@ -285,7 +285,7 @@ public static class Editors
         if (Searchable.Add(editor))
         {
             var panel = SearchPanel.Install(editor);
-            panel.MarkerBrush = Brush("Brush.Accent", Colors.Goldenrod);
+            panel.SetResourceReference(FrameworkElement.StyleProperty, "Editor.SearchPanel");
         }
     }
 

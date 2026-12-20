@@ -135,6 +135,19 @@ public partial class MainWindow
         StatementEditor.Focus();
     }
 
+    private void VariableChosen(string name)
+    {
+        foreach (var reference in QueryParameters.References(StatementEditor.Text))
+        {
+            if (reference.Name != name) continue;
+            StatementEditor.Select(reference.Offset, name.Length + 1);
+            StatementEditor.TextArea.Caret.BringCaretToView();
+            return;
+        }
+        // An unused variable must not leave the previous reference selected.
+        StatementEditor.Select(StatementEditor.CaretOffset, 0);
+    }
+
     private void QueryMenu_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { ContextMenu: { } menu } button) return;

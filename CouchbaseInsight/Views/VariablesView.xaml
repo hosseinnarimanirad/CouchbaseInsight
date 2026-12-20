@@ -26,7 +26,7 @@
                     <ListBox DockPanel.Dock="Top" Style="{StaticResource EntryList}" Padding="0" Margin="0,5,0,3"
                              SelectedItem="{Binding SelectedVariable, Mode=TwoWay}" ItemsSource="{Binding VariableItems}"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                             SelectionChanged="SelectionChangedHandler" AutomationProperties.Name="Query variables">
+                             SelectionChanged="SelectionChangedHandler" PreviewMouseLeftButtonUp="VariableMouseUp" AutomationProperties.Name="Query variables">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                         </ListBox.ItemsPanel>
@@ -44,7 +44,7 @@
                         <TextBlock Text="Choose + Add to define a variable or extract a value from your query."
                                    Style="{StaticResource Text.Placeholder}" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Visibility="{Binding VariableItems.Count, Converter={StaticResource ZeroVis}}" />
-                        <ItemsControl ItemsSource="{Binding VariableItems}">
+                        <ItemsControl x:Name="VariableEditors" ItemsSource="{Binding VariableItems}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><Grid /></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
@@ -58,7 +58,8 @@
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Style="{StaticResource Text.Caption}"
                                                        Margin="7,0" VerticalAlignment="Center" />
                                             <TextBlock Text="$" VerticalAlignment="Center" Margin="2,0,5,0" />
-                                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Parameter name"
+                                            <TextBox x:Name="VariableName" IsInactiveSelectionHighlightEnabled="True"
+                                                     Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Parameter name"
                                                      ToolTip="Rename this variable and all its references in this query. Omit the $." Style="{StaticResource TextBox.Mono}" />
                                         </DockPanel>
                                         <TextBox Text="{Binding Json, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TextBox.Mono}"
