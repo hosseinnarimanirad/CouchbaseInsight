@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CouchbaseInsight · Query concept</title>
+<style>
+*{box-sizing:border-box}
+body{--bg:#0f1216;--panel:#151a21;--raised:#1b2129;--line:#2a333f;--fg:#e8edf4;--sub:#a4b1c2;--blue:#85b4ff;--sel:#1d304b;--green:#67dcb3;--gold:#ffbf78;--purple:#c7a2ff;margin:0;background:var(--bg);color:var(--fg);font:14px 'Segoe UI',sans-serif;min-width:920px;height:100vh;min-height:730px;display:grid;grid-template-rows:52px 44px 1fr 30px}
+body.light{--bg:white;--panel:#f6f8fb;--raised:#edf1f7;--line:#d5dde9;--fg:#1a293e;--sub:#526277;--blue:#1759ad;--sel:#dfeeff;--green:#087455;--gold:#96520a;--purple:#8343ac}
+header,nav,footer,.row,button,.tools{display:flex;align-items:center;gap:12px}
+header,nav,footer,.tools{background:var(--panel);border-bottom:1px solid var(--line);padding:0 18px}
+header{background:var(--bg)}header strong{font-size:16px;letter-spacing:-.4px}
+i{font:16px 'Segoe MDL2 Assets';color:var(--sub)}
+b,strong{font-weight:600}
+small,footer{font-size:12px;color:var(--sub)}
+.push{margin-left:auto}
+.sep{height:20px;border-left:1px solid var(--line);margin:0 6px}
+button,input,select{font:inherit;color:inherit;background:var(--raised);border:1px solid var(--line);border-radius:5px;padding:6px 11px}
+button,select{cursor:pointer}
+button:hover,button.active{background:var(--sel);color:var(--blue)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.green{color:var(--green)}.blue,.active i{color:var(--blue)}
+nav{gap:26px;color:var(--sub)}
+nav span{display:flex;align-items:center;gap:9px;height:100%}
+nav .active{border-bottom:2px solid var(--blue);color:var(--fg);font-weight:600}
+main{display:grid;grid-template-columns:clamp(218px,20vw,290px) 1fr;min-height:0}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;overflow:auto}
+aside input{width:100%;margin:16px 0;background:var(--bg);padding:9px}
+aside button{width:100%;background:none;border-color:transparent;text-align:left;padding:8px 8px 8px 26px}
+.folder{padding:10px 6px;font-weight:600}.folder i{color:var(--gold)}
+h4{letter-spacing:1.3px;font-size:11px;color:var(--sub);margin:0 5px}
+section{display:grid;grid-template-rows:54px 43px minmax(230px,1fr) 48px minmax(190px,1.45fr);min-width:0;min-height:0}
+.tools{gap:10px;font-size:13px}.tools strong{font-size:15px}
+#run{background:#2866cf;color:white;font-weight:600;border-color:#457bdd}#run:hover{background:#1858b9}
+#run i{color:white;font-size:13px}
+.path{padding:0 20px;font-size:13px;color:var(--sub)}
+.code{display:flex;overflow:auto;padding:14px 0;font:16px/1.65 Consolas,monospace}
+#lines{white-space:pre;text-align:right;padding:0 18px;color:var(--sub);border-right:1px solid var(--line);user-select:none}
+#editor{padding:0 20px;white-space:pre;flex:1;outline:none}
+em{color:var(--purple);font-style:normal}u{text-decoration:none;color:var(--gold)}
+.results{border-top:2px solid var(--line)}
+.results button{background:transparent;border:none;color:var(--sub)}
+.results button.active{background:var(--sel);color:var(--blue)}
+#output{overflow:auto;scrollbar-color:var(--sub) var(--panel);scrollbar-width:thin}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);padding:8px 16px}
+th{position:sticky;top:0;background:var(--raised);font-weight:600}
+td:first-child,th:first-child{width:48px;color:var(--sub);text-align:right;border-right:1px solid var(--line)}
+td:nth-child(2){font:13px Consolas;color:var(--blue)}
+td:nth-child(4),th:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--raised)}
+pre{margin:16px;font:14px/1.6 Consolas}
+footer{border-top:1px solid var(--line);gap:18px}
+@media(max-width:1100px){.extra{display:none}}
+</style>
+<header><img width="26" src="../CouchbaseInsight/Assets/app.ico" alt=""><strong>CouchbaseInsight</strong><span class="sep"></span><i>&#xe8d5;</i> Retail Analytics
+<span class="push green">● &nbsp; Connected</span> retail-dev <span class="sep"></span>
+<button id="theme" aria-label="Toggle light and dark themes"><i>&#xe706;</i> Light</button></header>
+<nav><span class="active"><i>&#xe756;</i>Query</span><span><i>&#xe8fd;</i>Schema explorer</span><span><i>&#xe8a5;</i>Documents</span><span><i>&#xe721;</i>Find by ID</span><span><i>&#xe8d5;</i>Project catalog</span></nav>
+<main>
+<aside><h4>SAVED QUERIES</h4><input type="search" aria-label="Filter queries" placeholder="Filter queries…"><div id="list"></div></aside>
+<section>
+<div class="tools"><i class="blue">&#xe943;</i><strong id="name"></strong><button id="save"><i>&#xe74e;</i> Save</button><span class="push row"><i>&#xe72e;</i> Read only</span><span class="sep"></span><button id="run"><i>&#xe768;</i> Run query &nbsp; F5</button></div>
+<div class="row path"><i>&#xe968;</i> commerce <span>›</span> sales <span>›</span> <b class="blue">orders</b><small class="push">SQL++</small></div>
+<div class="code"><div id="lines"></div><div id="editor" role="textbox" aria-label="SQL++ sample" contenteditable="plaintext-only" spellcheck="false"></div></div>
+<div class="tools results"><strong>Results</strong><span class="sep"></span><button id="grid" class="active"><i>&#xe80a;</i> Table</button><button id="json">{ } &nbsp; JSON</button><span class="push green" id="status" role="status"></span><button id="copy"><i>&#xe8c8;</i> Copy</button></div>
+<div id="output"></div>
+</section>
+</main>
+<footer><span class="blue">Offline preview</span> Sample data only <span class="extra">Ctrl + S &nbsp; Save in this tab</span><span class="push">SQL++</span> UTF-8 <span>Spaces &nbsp; 2</span></footer>
+<script>
+const $=id=>document.getElementById(id);
+const rows=['Maya Chen','Luca Rossi','Nora Davis','Amir Shah','Elena Ruiz','Theo Park','Ava Brooks','Owen Jones','Mia Patel','Noah Allen'].map((customer,i)=>({
+ order_id:'ORD-'+(10482-i),customer,total:[428.50,319,265.75,239,198.40,172,140,126,109,95][i],
+ status:i%3===1?'Shipped':'Delivered',city:['Seattle','Milan','Boston','London','Madrid','Seoul','Denver','Austin','Dublin','Chicago'][i]
+}));
+const samples=['Top orders','Shipped orders','Delivered orders','Recent orders','Orders over $200','Seattle orders'];
+const filters=['',"status = 'Shipped'","status = 'Delivered'",'','total > 200',"city = 'Seattle'"];
+const queries=filters.map((filter,i)=>'SELECT order_id, customer, total, status, city\nFROM commerce.sales.orders\nWHERE '+(filter||'total > 0')+'\nORDER BY '+(i===3?'order_id':'total')+' DESC\nLIMIT 10;');
+const saved=queries.slice();
+let current=0,data=[],mode='grid';
+function list(){
+ $('list').replaceChildren();
+ let group; samples.forEach((s,i)=>{
+ if(!s.toLowerCase().includes(document.querySelector('input').value.toLowerCase()))return;
+ if(group!==(i<4)){group=i<4;let folder=document.createElement('div');folder.className='folder row';folder.innerHTML='<i>&#xe8d5;</i> '+(group?'Sales':'Segments');$('list').append(folder)}
+ let b=document.createElement('button');b.innerHTML='<i>&#xe943;</i>'+s;b.className=current===i?'active':'';
+ b.onclick=()=>load(i);$('list').append(b)
+ })
+}
+function numbers(){$('lines').textContent=$('editor').innerText.split('\n').map((_,i)=>i+1).join('\n')}
+function load(i){
+ current=i;list();$('name').textContent=samples[i];$('editor').textContent=saved[i];
+ if(saved[i]===queries[i])$('editor').innerHTML=queries[i].replace(/SELECT|FROM|WHERE|ORDER BY|DESC|LIMIT/g,'<em>$&</em>').replace(/'[^']+'|\d+/g,'<u>$&</u>');
+ numbers();run()
+}
+function run(){
+ if($('editor').innerText.trim()!==queries[current]){$('status').textContent='Sample queries only';$('output').replaceChildren();data=[];return}
+ data=rows.filter(r=>[true,r.status==='Shipped',r.status==='Delivered',true,r.total>200,r.city==='Seattle'][current]);
+ $('status').textContent='✓  '+data.length+' rows  ·  Sample result';render()
+}
+function render(){
+ for(let m of ['grid','json'])$(m).classList.toggle('active',mode===m);
+ $('output').replaceChildren();
+ if(!data.length)return;
+ if(mode==='json'){let pre=document.createElement('pre');pre.textContent=JSON.stringify(data,null,2);$('output').append(pre);return}
+ $('output').innerHTML='<table><thead><tr><th>#</th><th>order_id</th><th>customer</th><th>total (USD)</th><th>status</th><th>city</th></tr></thead><tbody>'+data.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+r.order_id+'</td><td>'+r.customer+'</td><td>'+r.total.toFixed(2)+'</td><td class="'+(r.status==='Shipped'?'blue':'green')+'">● &nbsp;'+r.status+'</td><td>'+r.city+'</td></tr>').join('')+'</tbody></table>'
+}
+$('editor').oninput=()=>{numbers();$('status').textContent='Edited · Previous result'};
+$('save').onclick=()=>{saved[current]=$('editor').innerText;$('status').textContent='Saved in this tab'};
+$('run').onclick=run;
+$('theme').onclick=()=>{$('theme').innerHTML=document.body.classList.toggle('light')?'<i>&#xe708;</i> Dark':'<i>&#xe706;</i> Light'};
+$('copy').onclick=async()=>{if(!data.length)return;try{await navigator.clipboard.writeText(JSON.stringify(data,null,2));$('status').textContent='Copied JSON'}catch{$('status').textContent='Clipboard unavailable'}};
+for(let m of ['grid','json'])$(m).onclick=()=>{mode=m;render()};
+document.querySelector('input').oninput=list;
+document.onkeydown=e=>{if(e.key==='F5'||e.ctrlKey&&e.key==='Enter'){e.preventDefault();run()}if(e.ctrlKey&&e.key==='s'){e.preventDefault();$('save').click()}};
+load(0)
+</script>
+</html>

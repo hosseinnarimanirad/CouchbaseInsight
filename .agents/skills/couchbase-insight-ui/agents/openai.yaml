@@ -1,0 +1,4 @@
+interface:
+  display_name: "Couchbase Insight UI"
+  short_description: "Design and verify CouchbaseInsight WPF workflows"
+  default_prompt: "Use $couchbase-insight-ui to review and refine the Query workspace."
