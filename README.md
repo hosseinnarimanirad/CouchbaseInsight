@@ -188,7 +188,9 @@ Switching tabs can select the saved profile that owns the query.
 The connected cluster shown in the title bar remains the execution target.
 
 **History.** The 30 most recent runs stay in memory until cleared, project switch or exit.
-Open restores a statement and its result in a new tab without execution. Snapshots are kept
+Double-click a history row to return to its unchanged query tab. If that run is no longer
+open or the statement or variables changed, it opens a separate snapshot without execution.
+Open always restores the statement and its result in a new tab without execution. Snapshots are kept
 for results up to 2,000 rows and 250,000 JSON characters. Larger results remain available
 in their original tabs. Run again uses the existing write checks. After reconnecting to the same
 connection string, username and network mode, Run again can rerun the original statement

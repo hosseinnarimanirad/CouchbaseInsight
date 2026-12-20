@@ -480,9 +480,10 @@
                         </Border>
                         <Button DockPanel.Dock="Bottom" Content="Clear history" Command="{Binding ClearHistoryCommand}" Margin="8" />
                         <TextBlock DockPanel.Dock="Top" Margin="10,8" Style="{StaticResource Text.Caption}"
-                                   Text="Last 30 runs in this session" />
+                                   Text="Last 30 runs · Double-click to open" TextWrapping="Wrap" />
                         <Grid>
-                            <ListBox ItemsSource="{Binding History}" Style="{StaticResource EntryList}" Template="{StaticResource WorkspaceList}" AutomationProperties.Name="Query history">
+                            <ListBox ItemsSource="{Binding History}" Style="{StaticResource EntryList}" Template="{StaticResource WorkspaceList}" AutomationProperties.Name="Query history"
+                                     MouseDoubleClick="History_DoubleClick">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Margin="0,4">

@@ -1902,7 +1902,7 @@ public partial class MainViewModel : ObservableObject
             if (page == _page) IsQueryRunning = false;
             if (page == _page) ApplyOutput(output);
             else { page.Output = output; page.Row = 0; }
-            RememberRun(statement, started, watch, runStatus, output, connection);
+            RememberRun(page, statement, started, watch, runStatus, output, connection);
         }
     }
 

@@ -167,6 +167,20 @@ public partial class MainWindow
     private void DismissConnection(object sender, MouseButtonEventArgs e) =>
         ((MainViewModel)DataContext).IsConnectionPanelOpen = false;
 
+    private void History_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || sender is not ListBox list ||
+            DataContext is not MainViewModel vm || e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(list, source) is not ListBoxItem { Content: HistoryEntry entry } row) return;
+
+        // Open and Run again have their own commands.
+        for (var node = source; node != row && node != null; node = System.Windows.Media.VisualTreeHelper.GetParent(node))
+            if (node is Button) return;
+
+        e.Handled = true;
+        vm.GoToHistory(entry);
+    }
+
     private void OpenSaved_Click(object sender, MouseButtonEventArgs e)
     {
         if (sender is ListBox list && e.OriginalSource is DependencyObject source &&

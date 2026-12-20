@@ -18,6 +18,7 @@ public sealed partial class QueryPage(QueryEditorViewModel editor, int number) :
     internal bool Dirty;
     internal QueryOutput Output = new();
     internal int Row = -1;
+    internal Guid HistoryRun;
 }
 
 internal sealed record QueryOutput(string Json = "", IReadOnlyList<JsonElement>? Rows = null,
@@ -43,6 +44,7 @@ public sealed record HistoryEntry(DateTime Started, string Target, string Statem
     internal string Variables { get; init; } = "";
     internal QueryOutput? Output { get; init; }
     internal int Session { get; init; }
+    internal Guid RunId { get; } = Guid.NewGuid();
     internal HistoryTarget? Connection { get; init; }
     public string Caption => $"{Started:HH:mm:ss}  ·  {Target}  ·  {Milliseconds:N0} ms";
     public string Preview => Statement.ReplaceLineEndings(" ");
@@ -249,7 +251,7 @@ public partial class MainViewModel
         ? new(settings.ConnectionString, settings.Username, settings.UseNetworkResolutionExternal)
         : null;
 
-    private void RememberRun(string statement, DateTime started, Stopwatch watch, string outcome,
+    private void RememberRun(QueryPage page, string statement, DateTime started, Stopwatch watch, string outcome,
         QueryOutput output, HistoryTarget? connection)
     {
         var entry = new HistoryEntry(started, output.Target, statement, outcome, watch.ElapsedMilliseconds)
@@ -260,6 +262,7 @@ public partial class MainViewModel
             Variables = output.Variables,
             Output = output.Json.Length <= 250_000 && (output.Rows?.Count ?? 0) <= 2000 ? output : null
         };
+        page.HistoryRun = entry.RunId;
         History.Insert(0, entry);
         if (History.Count > 30) History.RemoveAt(History.Count - 1);
     }
@@ -267,11 +270,22 @@ public partial class MainViewModel
     [RelayCommand]
     private void ClearHistory() => History.Clear();
 
+    internal void GoToHistory(HistoryEntry item)
+    {
+        if (!CanChangePage) return;
+        // Match the execution, not just its SQL. Never replace edits or a more recent result.
+        var page = Pages.FirstOrDefault(p => p.HistoryRun == item.RunId && !p.Running &&
+            p.Editor.Statement == item.Statement && p.Editor.Variables == item.Variables);
+        if (page != null) SelectTab(page);
+        else OpenHistory(item);
+    }
+
     [RelayCommand]
     private void OpenHistory(HistoryEntry? item)
     {
         if (item is null || !CanChangePage) return;
         AddPage();
+        _page.HistoryRun = item.RunId;
         QueryEditor.Load(item.Statement);
         QueryEditor.LoadVariables(item.Variables);
         ApplyOutput(item.Output ?? new(Hint: "Large result not retained. Run again to inspect the rows."));
