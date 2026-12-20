@@ -167,6 +167,7 @@ a read-only JSON copy while you navigate. Snapshots stay in memory and close on 
 | Ctrl+Tab | Switch to the next open tab. |
 | Ctrl+H | Open this project's session history. |
 | Ctrl+S | Save the current query. |
+| F2 | Rename an explicit AS alias and its references in the query editor. Enter confirms, Escape cancels and Ctrl+Z undoes the entire rename. |
 | F5 / Ctrl+Enter | Run the current statement. |
 
 **Explorer.** Live shows the active cluster's collections. Saved connections show their cached

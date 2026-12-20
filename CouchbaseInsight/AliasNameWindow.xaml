@@ -1,0 +1,21 @@
+<Window x:Class="CouchbaseInsight.AliasNameWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Rename alias" Width="390" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource Font.Ui}" UseLayoutRounding="True" Background="{DynamicResource Brush.Surface}" Foreground="{DynamicResource Brush.Text}"
+        FocusManager.FocusedElement="{Binding ElementName=NameBox}">
+    <StackPanel Margin="16">
+        <TextBlock x:Name="Summary" TextWrapping="Wrap" Margin="0,0,0,12" />
+        <Label FontWeight="SemiBold" Content="New alias" Target="{Binding ElementName=NameBox}" Padding="0,0,0,6"
+               Foreground="{DynamicResource Brush.Text}" />
+        <TextBox x:Name="NameBox" TextChanged="NameChanged" AutomationProperties.Name="New alias" />
+        <TextBlock x:Name="ErrorText" Style="{StaticResource Text.Caption}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource Brush.Danger}" Margin="0,8,0,0" Visibility="Collapsed" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="ConfirmButton" Content="Rename" IsDefault="True" Style="{StaticResource Button.Primary}"
+                    Click="Confirm_OnClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

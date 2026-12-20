@@ -34,6 +34,13 @@ public sealed class QueryTextEditor : TextEditor
         Unloaded += (_, _) => _completion?.Close();
         PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None && !IsReadOnly)
+            {
+                e.Handled = true;
+                _completion?.Close();
+                if (!e.IsRepeat) RenameAlias();
+                return;
+            }
             // Let the workspace handle Run, Save, switching tabs and other shortcuts.
             if (e.Key == Key.F5 || Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
                 _completion?.Close();
@@ -50,6 +57,33 @@ public sealed class QueryTextEditor : TextEditor
         {
             if (!_syncing && _editor != null) _editor.CaretOffset = CaretOffset;
         };
+    }
+
+    private void RenameAlias()
+    {
+        var document = Document;
+        var sql = document.Text;
+        var caret = CaretOffset;
+        var alias = new QueryReferences(sql).AliasAt(caret);
+        if (alias == null) return;
+
+        var dialog = new AliasNameWindow(alias) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true || IsReadOnly || Document != document || document.Text != sql) return;
+
+        var name = dialog.NewName;
+        var newCaret = caret;
+        using (document.RunUpdate())
+        {
+            foreach (var span in alias.Positions.AsEnumerable().Reverse())
+            {
+                var replacement = sql[span.Offset] == '`' ? SqlText.Identifier(name) : name;
+                if (span.Offset + span.Length <= caret) newCaret += replacement.Length - span.Length;
+                else if (span.Offset < caret) newCaret = span.Offset + Math.Min(caret - span.Offset, replacement.Length);
+                document.Replace(span.Offset, span.Length, replacement, OffsetChangeMappingType.CharacterReplace);
+            }
+        }
+        Select(newCaret, 0);
+        ScrollToCaret();
     }
 
     internal void SelectVariableAt(Point point)
