@@ -155,8 +155,11 @@
                             <Button.ContextMenu>
                                 <ContextMenu Placement="Bottom" Background="{DynamicResource Brush.Window}"
                                              Foreground="{DynamicResource Brush.Text}">
-                                    <MenuItem Header="Export project…" Click="ExportProject_OnClick" />
-                                    <MenuItem Header="Import project…" Click="ImportProject_OnClick" />
+                                    <MenuItem Header="Export projects…" Click="ExportProject_OnClick" />
+                                    <MenuItem Header="Import projects…" Click="ImportProject_OnClick" />
+                                    <Separator />
+                                    <MenuItem x:Name="DeleteProjectItem" Header="Delete current project…"
+                                              Foreground="{DynamicResource Brush.Danger}" Click="DeleteProject_OnClick" />
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>

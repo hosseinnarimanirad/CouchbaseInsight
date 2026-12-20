@@ -15,7 +15,7 @@ public partial class ProjectArchivePasswordWindow : Window
             ? "The archive includes saved connection passwords. Set the password required to import it."
             : "Enter the password set when the project was exported.";
         Confirmation.Visibility = export ? Visibility.Visible : Visibility.Collapsed;
-        ConfirmButton.Content = export ? "Export" : "Import";
+        ConfirmButton.Content = export ? "Export" : "Next…";
     }
 
     internal string ArchivePassword { get; private set; } = "";

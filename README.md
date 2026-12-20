@@ -43,12 +43,17 @@ fields as a tree. Offline search expands matching paths so their parent nodes st
 a result and choose **Open in Schema explorer** or press Enter to connect automatically and navigate
 to its bucket, scope, or collection. Check **Catalog issues** for sources that could not be refreshed.
 
-**Transfer a project.** Choose **Transfer… → Export project…** and set a password for the
-`.cbiproject` file. The encrypted archive contains the project's saved connection profiles and
-passwords, saved queries and local export files, including Deep load checkpoints. To restore it,
-choose **Transfer… → Import project…** and enter the same password. The import creates a separate
-project and adds a numeric suffix if that name is already in use. Cluster contents and files saved
-outside the project folder are outside the archive.
+**Transfer projects.** Choose **Transfer… → Export projects…**, check the projects to include,
+then choose **Next…** and set a password for the single `.cbiproject` file. The current project
+starts checked. The archive includes each selected project's saved connections and passwords,
+queries and local JSON exports, including Deep load checkpoints. For **Transfer… → Import projects…**,
+enter the password, click **Next…**, and choose which projects to restore. All start checked.
+Click **Import** to restore each selected project separately with a numeric suffix for names already in use.
+Earlier single-project archives also work.
+
+**Delete a project.** Select the project and choose **Transfer… → Delete current project…**.
+Confirm to permanently remove its local folder and saved credentials and return to the built-in
+default workspace. The default workspace is protected even after renaming. Server data stays intact.
 
 **Connecting.** The connection form is open on launch and folds itself away on a successful
 connect — after that it is a screenful of details nobody reads again that session. The

@@ -19,6 +19,7 @@ public partial class MainWindow
     {
         ProjectPicker.ItemsSource = _projects.Projects.ToArray();
         ProjectPicker.SelectedItem = _projects.ActiveProject;
+        DeleteProjectItem.IsEnabled = _projects.ActiveProject.Id != Guid.Empty;
     }
 
     private async void ProjectPicker_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -66,16 +67,40 @@ public partial class MainWindow
         }
     }
 
+    private async void DeleteProject_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_changingProject || DataContext is not MainViewModel { IsBusy: false } current) return;
+        var project = _projects.ActiveProject;
+        if (project.Id == Guid.Empty) return;
+        var answer = MessageBox.Show(this,
+            $"Permanently delete '{project.Name}' from this computer?\n\n" +
+            (current.IsQueryDirty ? "Your unsaved query edits will also be lost.\n\n" : "") +
+            "This removes its saved connections, passwords, queries, catalog, and all files in its project folder. " +
+            "Documents on Couchbase servers are unaffected.",
+            "Delete project", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        string? warning = null;
+        var fallback = _projects.Projects.First(item => item.Id == Guid.Empty);
+        await SwitchProjectAsync(fallback, () => warning = _projects.Delete(project, new WindowsCredentialStore()),
+            discardConfirmed: true);
+        if (warning is not null) ShowProjectError(warning);
+    }
+
     private async void ExportProject_OnClick(object sender, RoutedEventArgs e)
     {
         if (_changingProject || DataContext is not MainViewModel { IsBusy: false }) return;
 
-        var project = _projects.ActiveProject;
-        var fileName = string.Join("_", project.Name.Split(Path.GetInvalidFileNameChars()));
+        var selection = new ProjectSelectionWindow(_projects.Projects, _projects.ActiveProject.Id) { Owner = this };
+        if (selection.ShowDialog() != true) return;
+        var projects = selection.SelectedProjects;
+        var fileName = projects.Length == 1
+            ? "Project - " + string.Join("_", projects[0].Name.Split(Path.GetInvalidFileNameChars()))
+            : "CouchbaseInsight projects";
         var file = new SaveFileDialog
         {
-            Title = "Export project",
-            FileName = "Project - " + fileName,
+            Title = "Export projects",
+            FileName = fileName,
             Filter = ProjectArchiveFilter,
             DefaultExt = ProjectArchive.Extension
         };
@@ -87,8 +112,8 @@ public partial class MainWindow
         var path = file.FileName;
         await TransferProjectAsync(() =>
         {
-            new ProjectArchive(_projects, new WindowsCredentialStore()).Export(project, path, password);
-            return $"Exported '{project.Name}'.";
+            new ProjectArchive(_projects, new WindowsCredentialStore()).Export(projects, path, password);
+            return projects.Length == 1 ? $"Exported '{projects[0].Name}'." : $"Exported {projects.Length} projects.";
         });
     }
 
@@ -96,7 +121,7 @@ public partial class MainWindow
     {
         if (_changingProject || DataContext is not MainViewModel { IsBusy: false }) return;
 
-        var file = new OpenFileDialog { Title = "Import project", Filter = ProjectArchiveFilter };
+        var file = new OpenFileDialog { Title = "Import projects", Filter = ProjectArchiveFilter };
         if (file.ShowDialog(this) != true) return;
 
         var dialog = new ProjectArchivePasswordWindow(export: false) { Owner = this };
@@ -105,12 +130,32 @@ public partial class MainWindow
         var path = file.FileName;
         await TransferProjectAsync(() =>
         {
-            var imported = new ProjectArchive(_projects, new WindowsCredentialStore()).Import(path, password);
-            return $"Imported '{imported.Name}'. You can open it from the project picker.";
+            var archive = new ProjectArchive(_projects, new WindowsCredentialStore());
+            var imported = archive.Import(path, password, available =>
+                Dispatcher.Invoke(() => SelectProjectsToImport(available)));
+            if (imported.Count == 0) return null;
+            return imported.Count == 1 ? $"Imported '{imported[0].Name}'." :
+                $"Imported {imported.Count} projects. Open them from the project picker.";
         });
     }
 
-    private async Task TransferProjectAsync(Func<string> transfer)
+    private WorkspaceProject[] SelectProjectsToImport(IReadOnlyList<WorkspaceProject> available)
+    {
+        Mouse.OverrideCursor = null;
+        IsEnabled = true;
+        try
+        {
+            var selection = new ProjectSelectionWindow(available) { Owner = this };
+            return selection.ShowDialog() == true ? selection.SelectedProjects : [];
+        }
+        finally
+        {
+            IsEnabled = false;
+            Mouse.OverrideCursor = Cursors.Wait;
+        }
+    }
+
+    private async Task TransferProjectAsync(Func<string?> transfer)
     {
         _changingProject = true;
         IsEnabled = false;
@@ -129,10 +174,11 @@ public partial class MainWindow
         }
 
         if (error is not null) ShowProjectError(error);
-        else MessageBox.Show(this, message, "Projects", MessageBoxButton.OK, MessageBoxImage.Information);
+        else if (message is not null)
+            MessageBox.Show(this, message, "Projects", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private async Task SwitchProjectAsync(WorkspaceProject project, Action activate)
+    private async Task SwitchProjectAsync(WorkspaceProject project, Action activate, bool discardConfirmed = false)
     {
         if (_changingProject || DataContext is not MainViewModel current) return;
 
@@ -141,7 +187,7 @@ public partial class MainWindow
         try
         {
             ProjectPicker.SelectedItem = _projects.ActiveProject;
-            if (current.IsBusy || !current.ConfirmClose()) return;
+            if (current.IsBusy || (!discardConfirmed && !current.ConfirmClose())) return;
 
             IsEnabled = false;
             var next = _createWorkspace(project);

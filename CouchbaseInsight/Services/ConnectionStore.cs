@@ -78,6 +78,12 @@ public class ConnectionStore : IConnectionStore
         foreach (var profile in profiles) _credentials.Delete(TargetFor(profile.Name));
     }
 
+    internal void DeleteAllCredentials()
+    {
+        foreach (var target in _credentials.Enumerate(_credentialPrefix))
+            _credentials.Delete(target);
+    }
+
     public void Save(IEnumerable<ConnectionProfile> profiles)
     {
         var list = profiles.ToList();

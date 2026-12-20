@@ -66,21 +66,68 @@ internal sealed class ProjectStore
                 project.Id == id ? project with { Name = name } : project).ToArray() };
     }, keepCurrentSelection: true);
 
-    internal WorkspaceProject AddImported(WorkspaceProject project)
+    internal IReadOnlyList<WorkspaceProject> AddImported(IEnumerable<WorkspaceProject> projects)
     {
+        var added = new List<WorkspaceProject>();
         Update(catalog =>
         {
             var names = ListProjects(catalog).Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var name = project.Name;
-            for (var number = 2; !names.Add(name); number++)
+            foreach (var project in projects)
             {
-                var suffix = $" ({number})";
-                name = project.Name[..Math.Min(project.Name.Length, MaxNameLength - suffix.Length)].TrimEnd() + suffix;
+                var name = project.Name;
+                for (var number = 2; !names.Add(name); number++)
+                {
+                    var suffix = $" ({number})";
+                    name = project.Name[..Math.Min(project.Name.Length, MaxNameLength - suffix.Length)].TrimEnd() + suffix;
+                }
+                added.Add(project with { Name = name });
             }
-            project = project with { Name = name };
-            return catalog with { Projects = [.. catalog.Projects, project] };
+            return catalog with { Projects = [.. catalog.Projects, .. added] };
         }, keepCurrentSelection: true);
-        return project;
+        return added;
+    }
+
+    internal string? Delete(WorkspaceProject project, ICredentialStore credentials)
+    {
+        if (project.Id == Guid.Empty) throw new InvalidOperationException("The default workspace is reserved.");
+        var directory = DirectoryFor(project);
+        var staged = directory + ".deleting-" + Guid.NewGuid().ToString("N");
+        var moved = false;
+        try
+        {
+            Update(catalog =>
+            {
+                if (!catalog.Projects.Contains(project))
+                    throw new InvalidOperationException("The project was renamed or removed in another window.");
+                if (Directory.Exists(directory))
+                {
+                    Directory.Move(directory, staged);
+                    moved = true;
+                }
+                return catalog with
+                {
+                    ActiveId = Guid.Empty,
+                    Projects = catalog.Projects.Where(item => item.Id != project.Id).ToArray()
+                };
+            });
+        }
+        catch
+        {
+            if (moved) Directory.Move(staged, directory);
+            throw;
+        }
+
+        // The catalog change is committed. A cleanup error must not reopen the deleted workspace.
+        try
+        {
+            new ConnectionStore(credentials, staged, project.Id).DeleteAllCredentials();
+            if (moved) Directory.Delete(staged, recursive: true);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return $"Project removed. Could not finish cleaning up saved passwords and files ({staged}). {ex.Message}";
+        }
     }
 
     public void Select(Guid id) => Update(catalog =>
@@ -133,7 +180,8 @@ internal sealed class ProjectStore
                 File.WriteAllText(temporary, JsonSerializer.Serialize(next, JsonOptions));
                 File.Move(temporary, _filePath, overwrite: true);
                 // Another window may have recorded a different startup project. A rename does not switch either window.
-                _catalog = keepCurrentSelection ? next with { ActiveId = _catalog.ActiveId } : next;
+                _catalog = keepCurrentSelection && ListProjects(next).Any(item => item.Id == _catalog.ActiveId)
+                    ? next with { ActiveId = _catalog.ActiveId } : next;
             }
             finally { File.Delete(temporary); }
         }
